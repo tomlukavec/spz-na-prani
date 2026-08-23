@@ -425,9 +425,31 @@ div[data-testid="stExpander"] {{
 }}
 div[data-testid="stExpander"] summary {{ font-size: 0.85rem; }}
 hr {{ border-color: var(--hairline); }}
-section[data-testid="stSidebar"] div[data-testid="stElementContainer"]:has(iframe[height="1"]) {{
-  display: none;
+
+/* --- Nativní prvky Streamlitu při ruční volbě režimu -------------------- */
+/* Rozbalovací nabídky a štítky se renderují mimo strom aplikace, proto je
+   potřeba je adresovat zvlášť — jinak by při ručním přepnutí zůstaly
+   v barvách nativního tématu. */
+div[data-baseweb="popover"] div[data-baseweb="menu"],
+div[data-baseweb="popover"] ul[role="listbox"] {{
+  background: var(--surface) !important;
+  border: 1px solid var(--hairline) !important;
 }}
+div[data-baseweb="popover"] li[role="option"] {{ color: var(--ink-2) !important; }}
+div[data-baseweb="popover"] li[role="option"]:hover,
+div[data-baseweb="popover"] li[aria-selected="true"] {{
+  background: var(--surface-raised) !important; color: var(--ink) !important;
+}}
+span[data-baseweb="tag"] {{
+  background: var(--surface-raised) !important;
+  border: 1px solid var(--hairline) !important;
+  color: var(--ink) !important;
+}}
+div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {{
+  background: var(--surface) !important;
+  border-color: var(--hairline) !important;
+}}
+div[data-baseweb="select"] input, div[data-baseweb="input"] input {{ color: var(--ink) !important; }}
 
 /* --- Vykreslená SPZ ----------------------------------------------------- */
 .plate-grid {{ display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: flex-start; }}

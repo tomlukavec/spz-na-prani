@@ -241,6 +241,21 @@ _YEAR_RE = re.compile(r"(19[5-9]\d|20[0-4]\d)")
 _DATE_RE = re.compile(r"^(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])(19|20)\d\d$")
 
 
+WORD_SEP = "|"
+
+
+def split_words(value) -> list[str]:
+    """Rozdělí uložený seznam slov zpátky na položky.
+
+    Slova se v rámci drží jako řetězec oddělený svislítkem, ne jako Python
+    seznam — u 54 tisíc řádků je to rozdíl několika megabajtů v paměti
+    a serializované cache.
+    """
+    if not value or not isinstance(value, str):
+        return []
+    return value.split(WORD_SEP)
+
+
 def detect_words(variants: tuple[str, ...]) -> list[str]:
     """Vrátí seznam slovníkových slov nalezených v některé z dekódovaných variant."""
     if _WORD_RE is None:
@@ -290,13 +305,12 @@ def enrich_plates(df: pd.DataFrame, col: str = "plate_id") -> pd.DataFrame:
     out["is_date_like"] = p.map(lambda s: bool(_DATE_RE.match(s)))
 
     words = [detect_words((a, b)) for a, b in zip(dec_strict, dec_loose)]
-    out["words"] = words
-    out["n_words"] = [len(w) for w in words]
-    out["themes"] = [sorted({WORD_TO_THEME[w] for w in ws}) for ws in words]
-    out["primary_theme"] = [
-        t[0] if t else ("Vzory a čísla" if r else "Nezařazeno")
-        for t, r in zip(out["themes"], out["has_triple"] | out["is_palindrome"] | out["is_sequential"])
-    ]
+    themes = [sorted({WORD_TO_THEME[w] for w in ws}) for ws in words]
+    structural = out["has_triple"] | out["is_palindrome"] | out["is_sequential"]
+    out["words"] = [WORD_SEP.join(ws) for ws in words]
+    out["n_words"] = np.fromiter((len(w) for w in words), dtype="int16", count=len(words))
+    out["primary_theme"] = [t[0] if t else ("Vzory a čísla" if r else "Nezařazeno")
+                            for t, r in zip(themes, structural)]
     out["has_theme"] = out["n_words"] > 0
     out["has_first_name"] = [any(w in CZECH_FIRST_NAMES for w in ws) for ws in words]
 
@@ -322,8 +336,8 @@ def char_position_matrix(plates: pd.Series, length: int = 8) -> pd.DataFrame:
 def word_frequency(df: pd.DataFrame) -> pd.DataFrame:
     """Četnost jednotlivých slovníkových slov + jejich téma."""
     cnt = Counter()
-    for ws in df["words"]:
-        for w in ws:
+    for value in df["words"]:
+        for w in split_words(value):
             cnt[w] += 1
     if not cnt:
         return pd.DataFrame(columns=["word", "theme", "n"])

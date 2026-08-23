@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from core import charts as ch
+from core import semantics as sem
 from core.context import ctx, page_header
 from core.render import show
 from core.theme import SERIES
@@ -159,7 +160,7 @@ view = d.head(limit).copy()
 view["Rezervováno"] = pd.to_datetime(view["reserved_at"]).dt.tz_localize(None).dt.date
 view["Vydáno"] = pd.to_datetime(view["issued_at"]).dt.tz_localize(None).dt.date
 view["Ukončeno"] = pd.to_datetime(view["terminated_at"]).dt.tz_localize(None).dt.date
-view["Slova"] = view["words"].map(lambda ws: ", ".join(ws) if ws else "")
+view["Slova"] = view["words"].map(lambda v: ", ".join(sem.split_words(v)))
 view["Vozidlo"] = np.where(view["brand_clean"] == "Neuvedeno", "",
                            view["brand_clean"].str.title())
 

@@ -54,11 +54,11 @@ def gallery_for(mask: pd.Series, n: int = 8, width: int = 178,
 # =============================================================================
 words = sem.word_frequency(g)
 top_word = words.iloc[0] if len(words) else None
-all_words = [w for ws in g["words"] for w in ws]
+all_words = [w for v in g["words"] for w in sem.split_words(v)]
 longest_word = max(all_words, key=len) if all_words else None
 longest_plate = None
 if longest_word is not None:
-    hit = g[g["words"].map(lambda ws: longest_word in ws)]
+    hit = g[g["words"].map(lambda v: longest_word in sem.split_words(v))]
     longest_plate = hit.iloc[0]["plate_id"] if len(hit) else None
 
 cols = st.columns(6, gap="small")
@@ -123,7 +123,7 @@ for tab, tema in zip(tabs, theme_counts.index):
         with c1:
             gallery_for(g["primary_theme"] == tema, n=9, width=172)
         with c2:
-            cnt = Counter(w for ws in sub["words"] for w in ws)
+            cnt = Counter(w for v in sub["words"] for w in sem.split_words(v))
             wdf = pd.DataFrame({"slovo": list(cnt), "n": list(cnt.values())})
             wdf = wdf.sort_values("n", ascending=False).head(12)
             wdf["slovo"] = wdf["slovo"].str.title()
@@ -301,7 +301,7 @@ wordy = g.nlargest(1, "n_words")
 if len(wordy) and int(wordy.iloc[0]["n_words"]) > 0:
     w0 = wordy.iloc[0]
     records.append(("Nejvíc slov v osmi znacích", w0["plate_id"],
-                    ", ".join(w0["words"]), w0["primary_theme"]))
+                    ", ".join(sem.split_words(w0["words"])), w0["primary_theme"]))
 
 rep = g.nlargest(1, "max_run")
 if len(rep):

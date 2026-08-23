@@ -297,7 +297,10 @@ def anomaly_report(gold: pd.DataFrame, episodes: pd.DataFrame) -> pd.DataFrame:
         "Dashboard měří pauzu mezi vozy jako rozdíl ukončení a příštího vydání "
         "(`gap_days`), nikoli přes toto pole.")
 
-    dup_full = int(e.duplicated(subset=list(e.columns[:10])).sum())
+    from .data import STAGING_COLUMNS
+
+    stg_cols = [c for c in STAGING_COLUMNS if c in e.columns]
+    dup_full = int(e.duplicated(subset=stg_cols).sum())
     dup_key = int(e.duplicated(subset=["plate_id", "reserved_at", "issued_at"]).sum())
     add("Epizody se shodným klíčem", dup_key, ne,
         "Denormalizace zdroje", "warning",

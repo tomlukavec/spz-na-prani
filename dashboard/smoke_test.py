@@ -71,12 +71,37 @@ def test_new_filters_exist() -> None:
     assert len(models.options) > 0, "po výběru značky se nenabídly žádné modely"
 
 
-def test_theme_switch_present() -> None:
-    """Přepínač vzhledu nabízí automatický, světlý i tmavý režim."""
+def test_theme_follows_browser() -> None:
+    """Paleta se musí navázat na režim, který hlásí prohlížeč."""
+    from core import appearance, theme
+
     at = AppTest.from_file(str(APP), default_timeout=180)
     at.run()
-    control = at.segmented_control(key="ui_theme")
-    assert list(control.options) == ["Auto", "Světlý", "Tmavý"]
+    assert not at.exception, [e.value for e in at.exception]
+    assert theme.mode() in {"light", "dark"}
+    assert theme.mode() == appearance.detected_mode()
+    # CSS i Plotly šablona musí být pro oba režimy sestavitelné
+    for mode in ("light", "dark"):
+        theme.activate(mode)
+        assert theme.mode() == mode
+        assert len(theme.css()) > 1000
+        assert theme.SERIES[0].startswith("#")
+
+
+def test_memory_footprint() -> None:
+    """Dataset se musí vejít do free tieru Streamlit Cloudu (1 GB)."""
+    import pickle
+    import sys as _sys
+
+    _sys.path.insert(0, str(APP.parent))
+    from core import data as D
+
+    ds = D.load_dataset()
+    frames = sum(getattr(ds, n).memory_usage(deep=True).sum()
+                 for n in ("gold", "episodes", "fleet", "registries")) / 1024 ** 2
+    cached = len(pickle.dumps(ds)) / 1024 ** 2
+    assert frames < 70, f"rámce zabírají {frames:.1f} MB"
+    assert cached < 70, f"serializovaná cache má {cached:.1f} MB"
 
 
 def main() -> int:

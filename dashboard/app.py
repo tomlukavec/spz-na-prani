@@ -59,10 +59,6 @@ ds = get_dataset()
 # =============================================================================
 # Postranní panel
 # =============================================================================
-with st.sidebar:
-    appearance.render_switch()
-    st.divider()
-
 scope = sidebar_filters(ds)
 
 with st.sidebar:
@@ -70,8 +66,9 @@ with st.sidebar:
     meta = ds.meta or {}
     st.caption(
         f"**Data k** {fmt_date(ds.gold['reserved_at'].max())}  \n"
-        f"RAW {fmt_int(len(ds.raw))} · STG {fmt_int(len(ds.stg))} · "
-        f"GOLD {fmt_int(len(ds.gold))} řádků"
+        f"RAW {fmt_int(ds.layers['raw'].rows)} · "
+        f"STG {fmt_int(ds.layers['staging'].rows)} · "
+        f"GOLD {fmt_int(ds.layers['marts'].rows)} řádků"
     )
     if meta.get("fetched_at"):
         st.caption(f"Cache pořízena: {meta['fetched_at'].replace('T', ' ')}")
@@ -86,6 +83,7 @@ with st.sidebar:
         "Zdroj: [Portál dopravy](https://www.dataovozidlech.cz) · "
         "Ministerstvo dopravy ČR"
     )
+    appearance.render_hint(MODE)
 
 
 # =============================================================================

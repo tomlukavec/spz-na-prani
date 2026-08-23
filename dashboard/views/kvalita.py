@@ -27,24 +27,25 @@ page_header(
     "a kde má zdroj slabá místa.",
 )
 
-raw, stg, gold = ds.raw, ds.stg, ds.gold_raw
+L = ds.layers
+raw, stg, gold = L["raw"], L["staging"], L["marts"]
 as_of = pd.Timestamp(ds.gold["reserved_at"].max()).tz_localize(None)
 today = pd.Timestamp.now().normalize()
 
 # =============================================================================
 # KPI
 # =============================================================================
-dedup = 1 - len(gold) / max(len(stg), 1)
-parse_ok = stg["reserved_at"].notna().mean()
+dedup = 1 - gold.rows / max(stg.rows, 1)
+parse_ok = ds.parse_ok
 freshness = (today - as_of).days
 
 cols = st.columns(6, gap="small")
 for col, k in zip(cols, [
-    dict(label="RAW · spz_00.spz_raw", value=fmt_int(len(raw)),
+    dict(label="RAW · spz_00.spz_raw", value=fmt_int(raw.rows),
          note_text="řádků, vše jako STRING", accent=SERIES[3]),
-    dict(label="Staging · spz_10.spz_stg", value=fmt_int(len(stg)),
+    dict(label="Staging · spz_10.spz_stg", value=fmt_int(stg.rows),
          note_text="řádků, typované timestampy", accent=SERIES[0]),
-    dict(label="Gold · spz_20.spz_overview", value=fmt_int(len(gold)),
+    dict(label="Gold · spz_20.spz_overview", value=fmt_int(gold.rows),
          note_text=f"unikátních značek ({fmt_pct(dedup)} deduplikováno)", accent=SERIES[2]),
     dict(label="Úspěšnost parsování data", value=fmt_pct(parse_ok),
          note_text="datum rezervace ze zdrojového textu", accent=SERIES[2]),
@@ -52,8 +53,8 @@ for col, k in zip(cols, [
          unit=plural(freshness, "den", "dny", "dní"),
          note_text=f"poslední záznam {fmt_date(as_of)}", accent=SERIES[1],
          higher_is_better=False),
-    dict(label="Sloupců v Gold vrstvě", value=fmt_int(len(gold.columns)),
-         note_text=f"+ {fmt_int(len(ds.gold.columns) - len(gold.columns))} odvozených "
+    dict(label="Sloupců v Gold vrstvě", value=fmt_int(gold.n_columns),
+         note_text=f"+ {fmt_int(ds.n_derived_columns)} odvozených "
                    "v sémantické vrstvě dashboardu", accent=SERIES[6]),
 ]):
     with col:
@@ -67,11 +68,11 @@ section("Tok dat od zdroje k dashboardu", "medailonová architektura")
 STEPS = [
     ("Portál dopravy", "dataovozidlech.cz", "CSV ≈ 10 MB · cp1250",
      "Zdroj", "#4a4c53"),
-    ("RAW · spz_00", "spz_raw", f"{fmt_int(len(raw))} řádků · {len(raw.columns)} sloupců",
+    ("RAW · spz_00", "spz_raw", f"{fmt_int(raw.rows)} řádků · {raw.n_columns} sloupců",
      "Mage.ai · extract_spz + load_spz", SERIES[3]),
-    ("Staging · spz_10", "spz_stg", f"{fmt_int(len(stg))} řádků · {len(stg.columns)} sloupců",
+    ("Staging · spz_10", "spz_stg", f"{fmt_int(stg.rows)} řádků · {stg.n_columns} sloupců",
      "dbt · transform_spz.sql", SERIES[0]),
-    ("Marts · spz_20", "spz_overview", f"{fmt_int(len(gold))} řádků · {len(gold.columns)} sloupců",
+    ("Marts · spz_20", "spz_overview", f"{fmt_int(gold.rows)} řádků · {gold.n_columns} sloupců",
      "dbt · spz_overview.sql", SERIES[2]),
     ("Sémantická vrstva", "pandas", f"{len(ds.gold.columns)} sloupců · slovník + geografie",
      "dashboard/core", SERIES[6]),
@@ -100,7 +101,7 @@ c1, c2 = st.columns([1.2, 1], gap="medium")
 with c1:
     steps = pd.DataFrame({
         "vrstva": ["RAW (spz_raw)", "Staging (spz_stg)", "Gold (spz_overview)"],
-        "n": [len(raw), len(stg), len(gold)],
+        "n": [raw.rows, stg.rows, gold.rows],
     })
     fig = ch.bar_h(steps, "vrstva", "n", title="Počet řádků po vrstvách",
                    color=SERIES[0], height=250)
@@ -108,7 +109,7 @@ with c1:
     st.caption(
         f"RAW a Staging mají stejnou granularitu — jeden řádek na epizodu. "
         f"Gold vrstva klauzulí `QUALIFY ROW_NUMBER()` ponechá poslední stav každé značky, "
-        f"čímž ubere {fmt_int(len(stg) - len(gold))} historických řádků "
+        f"čímž ubere {fmt_int(stg.rows - gold.rows)} historických řádků "
         f"({fmt_pct(dedup)})."
     )
 with c2:
@@ -135,9 +136,9 @@ note(
 section("Úplnost sloupců", "podíl vyplněných hodnot v jednotlivých vrstvách")
 
 t1, t2, t3 = st.tabs(["RAW", "Staging", "Gold"])
-for tab, frame, label in ((t1, raw, "RAW"), (t2, stg, "Staging"), (t3, gold, "Gold")):
+for tab, layer, label in ((t1, raw, "RAW"), (t2, stg, "Staging"), (t3, gold, "Gold")):
     with tab:
-        comp = mx.completeness(frame).sort_values("podíl")
+        comp = layer.completeness.sort_values("podíl")
         comp["_pct"] = comp["podíl"] * 100
         fig = ch.bar_h(comp, "sloupec", "_pct",
                        title=f"{label} — vyplněnost sloupců (%)",

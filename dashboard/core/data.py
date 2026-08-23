@@ -127,15 +127,16 @@ def registry_lookup(stg: pd.DataFrame) -> pd.DataFrame:
 
 
 def _add_time_parts(df: pd.DataFrame, col: str, prefix: str) -> pd.DataFrame:
+    """Rozpad časového razítka na části. Úsporné typy — rámec se drží
+    v paměti celý běh a serializuje se do cache."""
     t = _naive(df[col])
-    df[f"{prefix}_date"] = t.dt.date
-    df[f"{prefix}_year"] = t.dt.year.astype("Int64")
-    df[f"{prefix}_quarter"] = t.dt.quarter.astype("Int64")
-    df[f"{prefix}_month"] = t.dt.month.astype("Int64")
+    df[f"{prefix}_year"] = t.dt.year.astype("Int16")
+    df[f"{prefix}_quarter"] = t.dt.quarter.astype("Int8")
+    df[f"{prefix}_month"] = t.dt.month.astype("Int8")
     df[f"{prefix}_ym"] = t.dt.to_period("M").dt.to_timestamp()
     df[f"{prefix}_yq"] = t.dt.to_period("Q").dt.to_timestamp()
-    df[f"{prefix}_dow"] = t.dt.dayofweek.astype("Int64")
-    df[f"{prefix}_hour"] = t.dt.hour.astype("Int64")
+    df[f"{prefix}_dow"] = t.dt.dayofweek.astype("Int8")
+    df[f"{prefix}_hour"] = t.dt.hour.astype("Int8")
     return df
 
 
@@ -179,8 +180,11 @@ def build_gold(gold_raw: pd.DataFrame, stg_raw: pd.DataFrame) -> pd.DataFrame:
 
     ref = pd.Timestamp(_naive(gold_raw["reserved_at"]).max()).normalize()
     g["age_days"] = (ref - pd.to_datetime(_naive(g["issued_at"]))).dt.days
-    g["tenure_years"] = (g["age_days"] / 365.25).round(2)
 
+    # Pozn.: převod textových sloupců na `category` by ušetřil dalších ~8 MB,
+    # ale `value_counts()` pak vrací i kategorie s nulovým počtem. To by se
+    # muselo hlídat na všech ~40 místech, kde se počítají žebříčky — za tu
+    # úsporu to nestojí.
     return g
 
 
@@ -225,11 +229,11 @@ def build_episodes(stg_raw: pd.DataFrame) -> pd.DataFrame:
     e["gap_days"] = (e["next_issued_at"].dt.normalize() - term_d).dt.days
     e["gap_days_clean"] = e["gap_days"].where(e["gap_days"].between(0, 1825))
 
-    e["res_year"] = e["reserved_at"].dt.year.astype("Int64")
+    e["res_year"] = e["reserved_at"].dt.year.astype("Int16")
     e["res_ym"] = e["reserved_at"].dt.to_period("M").dt.to_timestamp()
     e["iss_ym"] = e["issued_at"].dt.to_period("M").dt.to_timestamp()
     e["term_ym"] = e["terminated_at"].dt.to_period("M").dt.to_timestamp()
-    return e
+    return e.drop(columns=["next_issued_at"])
 
 
 REGISTRY_START = pd.Timestamp("2016-01-01")
@@ -259,34 +263,86 @@ def build_fleet_curve(episodes: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
+# Původní sloupce Staging vrstvy — podle nich se hledají úplné duplicity.
+STAGING_COLUMNS = ["plate_id", "reserved_at", "assigned_at", "issued_at",
+                   "terminated_at", "stored_at", "vehicle_brand", "vehicle_model",
+                   "registry_id", "registry_name"]
+
+
+@dataclass
+class LayerInfo:
+    """Souhrn jedné vrstvy skladu.
+
+    Surové rámce se v paměti nedrží — na listu kvality z nich potřebujeme
+    jen počty a úplnost sloupců, což je pár kilobajtů místo desítek megabajtů.
+    """
+    key: str
+    label: str
+    dataset: str
+    table: str
+    grain: str
+    owner: str
+    rows: int
+    columns: list[str]
+    completeness: pd.DataFrame
+
+    @property
+    def n_columns(self) -> int:
+        return len(self.columns)
+
+
+def build_layer_info(key: str, df: pd.DataFrame) -> LayerInfo:
+    from .metrics import completeness
+
+    cfg = LAYERS[key]
+    return LayerInfo(
+        key=key, label=cfg["label"], dataset=cfg["dataset"], table=cfg["table"],
+        grain=cfg["grain"], owner=cfg["owner"],
+        rows=int(len(df)), columns=list(df.columns),
+        completeness=completeness(df),
+    )
+
+
 @dataclass
 class Dataset:
-    raw: pd.DataFrame
-    stg: pd.DataFrame
-    gold_raw: pd.DataFrame
     gold: pd.DataFrame
     episodes: pd.DataFrame
     fleet: pd.DataFrame
     registries: pd.DataFrame
+    layers: dict[str, LayerInfo]
+    parse_ok: float
     meta: dict
 
     @property
     def as_of(self) -> pd.Timestamp:
         return pd.Timestamp(self.gold["reserved_at"].max()).tz_localize(None)
 
+    @property
+    def n_derived_columns(self) -> int:
+        """Kolik sloupců přidává sémantická vrstva dashboardu nad Gold vrstvou."""
+        return len(self.gold.columns) - self.layers["marts"].n_columns
+
 
 @st.cache_data(show_spinner="Načítám datový model…", ttl=3600)
 def load_dataset(force_refresh: bool = False) -> Dataset:
     frames = load_raw_layers(force_refresh=force_refresh)
     raw, stg, gold_raw = frames["raw"], frames["staging"], frames["marts"]
+
+    layers = {k: build_layer_info(k, df) for k, df in
+              (("raw", raw), ("staging", stg), ("marts", gold_raw))}
+    parse_ok = float(stg["reserved_at"].notna().mean())
+
     gold = build_gold(gold_raw, stg)
     episodes = build_episodes(stg)
     fleet = build_fleet_curve(episodes)
-    return Dataset(
-        raw=raw, stg=stg, gold_raw=gold_raw, gold=gold,
-        episodes=episodes, fleet=fleet,
-        registries=registry_lookup(stg), meta=cache_meta(),
-    )
+    registries = registry_lookup(stg)
+
+    # Surové rámce dál nedržíme — vše potřebné je v layers a v odvozených vrstvách.
+    del raw, stg, gold_raw, frames
+
+    return Dataset(gold=gold, episodes=episodes, fleet=fleet,
+                   registries=registries, layers=layers, parse_ok=parse_ok,
+                   meta=cache_meta())
 
 
 # =============================================================================

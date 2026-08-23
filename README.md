@@ -23,6 +23,14 @@ streamlit run dashboard/app.py
 
 Podrobnosti k dashboardu: [`dashboard/README.md`](dashboard/README.md).
 
+Dashboard se drží pod **50 MB dat v paměti** (RSS ~450 MB včetně pandas,
+plotly a Streamlitu), aby se vešel do 1 GB free tieru Streamlit Cloudu.
+Surové vrstvy se po odvození nedrží — na listu kvality z nich stačí
+předpočítané souhrny.
+
+Světlý a tmavý režim se řídí nastavením systému; přepnout jde v nabídce
+**⋮ → Settings → Appearance**.
+
 ### Nasazení na Streamlit Community Cloud
 
 1. [share.streamlit.io](https://share.streamlit.io) → **New app**
