@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw_data
+    database: "your-gcp-project"
+    schema: "spz_00"
+    tables:
+      - name: spz_raw

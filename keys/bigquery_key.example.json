@@ -1,0 +1,7 @@
+{
+  "type": "service_account",
+  "project_id": "TADY_DOPLN_SVUJ_PROJECT_ID",
+  "private_key_id": "...",
+  "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n",
+  "client_email": "neco@tvuj-projekt.iam.gserviceaccount.com"
+}

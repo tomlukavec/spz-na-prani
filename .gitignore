@@ -1,0 +1,30 @@
+# --- Přihlašovací údaje: nikdy necommitovat ---------------------------------
+keys/*.json
+!keys/bigquery_key.example.json
+.streamlit/secrets.toml
+io_config.yaml
+dbt/profiles.yml
+dbt/.user.yml
+.env
+*.pem
+*.p12
+
+# --- Lokální stav nástrojů --------------------------------------------------
+mage_data/
+.file_versions/
+dbt/target/
+dbt/logs/
+.ssh_tunnel/
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.pyc
+.venv/
+.venv-*/
+.pytest_cache/
+
+# --- OS --------------------------------------------------------------------
+.DS_Store
+
+# Parquet snímek v dashboard/.cache/ se commituje ZÁMĚRNĚ — díky němu
+# aplikace běží i bez přístupu do BigQuery.

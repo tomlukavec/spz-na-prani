@@ -1,0 +1,15 @@
+name: 'custom_spz'
+version: '1.0.0'
+config-version: 2
+
+profile: 'custom_spz_profile'
+
+model-paths: ["models"]
+
+models:
+  custom_spz:
+    staging:
+      materialized: table
+      +persist_docs:
+        relation: true
+        columns: true

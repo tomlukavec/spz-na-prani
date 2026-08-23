@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: transform_spz
+    description: "Vyčištěná a typovaná data registračních značek na přání (10. vrstva) ze zdroje spz_00.spz_raw."
+    columns:
+      - name: plate_id
+        description: "Unikátní text registrační značky na přání (očištěno o mezery, převedeno na velká písmena)."
+
+      - name: reserved_at
+        description: "Datum a čas, kdy byla značka v systému rezervována."
+
+      - name: assigned_at
+        description: "Datum, kdy byla značka v registru oficiálně přidělena ke konkrétnímu VIN vozidla."
+
+      - name: issued_at
+        description: "Datum a čas fyzického vydání značky majiteli a její montáže na vozidlo."
+
+      - name: terminated_at
+        description: "Datum ukončení platnosti značky na daném vozidle (např. prodej auta, převod značky). Pokud je NULL, značka je stále aktivní."
+
+      - name: stored_at
+        description: "Datum, kdy byla značka fyzicky vrácena do depozitu na Registru vozidel."
+
+      - name: vehicle_brand
+        description: "Výrobce vozidla (např. ADRIA, ŠKODA, VOLKSWAGEN)."
+
+      - name: vehicle_model
+        description: "Konkrétní obchodní model vozidla (např. MATRIX 650 SL)."
+
+      - name: registry_id
+        description: "Unikátní číselný kód úřadu (Registru vozidel), kde je značka vedena."
+
+      - name: registry_name
+        description: "Název pracoviště Registru vozidel (obec s rozšířenou působností)."

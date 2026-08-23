@@ -1,0 +1,8 @@
+# Zkopíruj na io_config.yaml (je v .gitignore) a doplň vlastní hodnoty.
+# Mage generuje tento soubor se šablonou pro desítky konektorů; níže je
+# minimální varianta pro BigQuery, kterou tento projekt skutečně používá.
+
+version: 0.1.1
+default:
+  GOOGLE_SERVICE_ACC_KEY_FILEPATH: /home/src/keys/bigquery_key.json
+  GOOGLE_LOCATION: EU

@@ -1,0 +1,113 @@
+blocks:
+- all_upstream_blocks_executed: true
+  color: null
+  configuration:
+    file_path: data_loaders/extract_spz.py
+    file_source:
+      path: data_loaders/extract_spz.py
+  downstream_blocks:
+  - load_spz
+  executor_config: null
+  executor_type: local_python
+  has_callback: false
+  language: python
+  name: extract_spz
+  retry_config: null
+  status: executed
+  timeout: null
+  type: data_loader
+  upstream_blocks: []
+  uuid: extract_spz
+- all_upstream_blocks_executed: true
+  color: null
+  configuration:
+    file_path: data_exporters/load_spz.py
+    file_source:
+      path: data_exporters/load_spz.py
+  downstream_blocks:
+  - transform_spz
+  executor_config: null
+  executor_type: local_python
+  has_callback: false
+  language: python
+  name: load_spz
+  retry_config: null
+  status: executed
+  timeout: null
+  type: data_exporter
+  upstream_blocks:
+  - extract_spz
+  uuid: load_spz
+- all_upstream_blocks_executed: true
+  color: null
+  configuration:
+    dbt_project_name: dbt
+    file_path: dbt/models/staging/transform_spz.sql
+    file_source:
+      path: dbt/models/staging/transform_spz.sql
+      project_path: dbt
+    limit: 1000
+  downstream_blocks:
+  - dbt/models/marts/spz_overview
+  executor_config: null
+  executor_type: local_python
+  has_callback: false
+  language: sql
+  name: transform_spz
+  retry_config: null
+  status: executed
+  timeout: null
+  type: dbt
+  upstream_blocks:
+  - load_spz
+  uuid: transform_spz
+- all_upstream_blocks_executed: true
+  color: null
+  configuration:
+    dbt_project_name: dbt
+    file_path: dbt/models/marts/spz_overview.sql
+    file_source:
+      path: dbt/models/marts/spz_overview.sql
+      project_path: dbt
+    limit: 1000
+  downstream_blocks: []
+  executor_config: null
+  executor_type: local_python
+  has_callback: false
+  language: sql
+  name: dbt/models/marts/spz_overview
+  retry_config: null
+  status: executed
+  timeout: null
+  type: dbt
+  upstream_blocks:
+  - transform_spz
+  uuid: dbt/models/marts/spz_overview
+cache_block_output_in_memory: false
+callbacks: []
+concurrency_config: {}
+conditionals: []
+created_at: '2026-02-14 20:43:28.057952+00:00'
+data_integration: null
+description: custom spz data
+executor_config: {}
+executor_count: 1
+executor_type: null
+extensions: {}
+name: mdcr_registrace_značek
+notification_config: {}
+remote_variables_dir: null
+retry_config: {}
+run_pipeline_in_one_process: false
+settings:
+  triggers: null
+spark_config: {}
+tags:
+- spz
+type: python
+uuid: mdcr_registrace_značek
+variables:
+  GCP_PROJECT_ID: your-gcp-project
+  GCP_STAGING_DATASET: spz_10
+variables_dir: /home/src/mage_data/rzp_projekt
+widgets: []

@@ -1,0 +1,14 @@
+# Zkopíruj na dbt/profiles.yml a doplň vlastní projekt a klíč.
+# dbt/profiles.yml je v .gitignore.
+
+custom_spz_profile:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: service-account
+      project: your-gcp-project
+      dataset: spz_10
+      threads: 4
+      keyfile: /home/src/keys/bigquery_key.json
+      location: EU

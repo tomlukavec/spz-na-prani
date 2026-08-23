@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: spz_overview
+    description: >
+      Hlavní reportovací tabulka pro SPZ na přání (Marts vrstva). 
+      Obsahuje vyčištěná data z registru, sjednocené značky vozidel, 
+      business metriky pro Looker Studio a speciální textovou kategorizaci 
+      SPZ dle kategorií názvů.
+    columns:
+      - name: plate_id
+        description: "Původní znění SPZ tak, jak je v registru (např. '847MAN')."
+    # tests:
+    #   - not_null
+    #   - unique
+
+      - name: plate_id_text_only
+        description: "Normalizovaná SPZ. Čísla jsou převedena na písmena (např. 0 -> O, 8 -> B) pro snazší pochopení kontextu jazykovým modelem."
+
+      - name: vehicle_brand
+        description: "Původní (očištěná) tovární značka vozidla z registru."
+
+      - name: vehicle_model
+        description: "Obchodní označení modelu vozidla."
+
+      - name: registry_name
+        description: "Název úřadu (registračního místa), kde byla značka vydána."
+
+      - name: reserved_at
+        description: "Datum a čas rezervace značky."
+
+      - name: issued_at
+        description: "Datum a čas reálného vydání značky na vozidlo."
+
+      - name: terminated_at
+        description: "Datum a čas ukončení platnosti (zrušení) značky na vozidle."
+
+      - name: current_status
+        description: "Business logika: Aktuální životní cyklus značky (Aktivní na voze, Zrušená / Vrácená, Pouze rezervovaná, Neznámý stav)."
+
+      - name: brand_category
+        description: "Sjednocené kategorie prémiových a běžných značek aut pro čisté grafy (Škoda, BMW, Mercedes-Benz, atd.)."
+
+      - name: days_to_issue
+        description: "Počet dní, které uplynuly mezi rezervací značky a jejím fyzickým vydáním."
+
+      - name: is_custom_format
+        description: "TRUE, pokud má značka přesně 8 znaků (typický formát pro SPZ na přání). Slouží k odfiltrování anomálií."
+
+      - name: is_currently_active
+        description: "TRUE, pokud byla značka vydána a ještě nebyla zrušena. Rychlý filtr pro aktuálně jezdící auta."
+
+      - name: ai_content_category
+        description: "Kategorizace textu značky pro automatickou tvorbu obsahu (Ego & Status, Česká gastronomie, IT & Popkultura, Temná strana síly, atd.)."

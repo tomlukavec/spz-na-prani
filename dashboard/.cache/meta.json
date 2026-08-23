@@ -1,0 +1,9 @@
+{
+  "fetched_at": "2026-08-23T14:40:16",
+  "rows": {
+    "raw": 91026,
+    "staging": 91026,
+    "marts": 54392
+  },
+  "project": "your-gcp-project"
+}
