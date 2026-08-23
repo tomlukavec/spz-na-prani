@@ -119,19 +119,6 @@ Pro spuštění ETL potřebuješ vlastní projekt v Google Cloud.
 Dashboard si identifikátor projektu nikdy nedrží v kódu — bere ho z proměnné
 `SPZ_BQ_PROJECT`, ze `st.secrets`, nebo z `project_id` v servisním klíči.
 
-> ⚠️ **Nikdy necommituj `keys/*.json`, `io_config.yaml`, `dbt/profiles.yml`
-> ani `.streamlit/secrets.toml`.** Všechno je v `.gitignore`.
-
----
-
-## Test
-
-```bash
-pytest dashboard/smoke_test.py
-```
-
-Projde všech jedenáct listů headless a ověří filtry i přepínač vzhledu.
-
 ---
 
 ## Zdroj dat
