@@ -106,6 +106,10 @@ def has_bigquery_access() -> bool:
         return False
 
 
+# Veřejná adresa aplikace: základ pro sdílené odkazy (?plate=XXXX).
+APP_URL = "https://spz-na-prani.streamlit.app/"
+
+
 # --- Doména ------------------------------------------------------------------
 # Registrační značky na přání v ČR nesmí obsahovat písmena G, O, Q, W.
 # Ověřeno nad daty: v celém registru není jediný jejich výskyt.

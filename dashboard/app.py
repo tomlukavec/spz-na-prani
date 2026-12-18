@@ -25,12 +25,13 @@ st.set_page_config(
 from core import appearance                    # noqa: E402
 from core import data as D                     # noqa: E402
 from core import theme                         # noqa: E402
-from core.config import has_bigquery_access    # noqa: E402
+from core.config import credentials_path       # noqa: E402
 from core.filters import sidebar_filters       # noqa: E402
 from core.ui import fmt_date, fmt_int          # noqa: E402
 
 # Paleta se musí aktivovat dřív, než se vykreslí CSS nebo první graf.
 MODE = appearance.bootstrap()
+appearance.ensure_dark_default()
 st.markdown(theme.css(), unsafe_allow_html=True)
 st.logo(str(ASSETS / f"logo-{MODE}.svg"), icon_image=str(ASSETS / "icon.svg"), size="large")
 
@@ -71,10 +72,12 @@ with st.sidebar:
         f"GOLD {fmt_int(ds.layers['marts'].rows)} řádků"
     )
     if meta.get("fetched_at"):
-        st.caption(f"Cache pořízena: {meta['fetched_at'].replace('T', ' ')}")
-    # Na veřejném nasazení běží dashboard jen z parquet cache — bez přihlašovacích
-    # údajů by tlačítko jen hlásilo chybu, takže se vůbec nezobrazí.
-    if has_bigquery_access():
+        label = "Načteno z BigQuery" if meta.get("source") == "bigquery" else "Snímek dat pořízen"
+        st.caption(f"{label}: {meta['fetched_at'].replace('T', ' ')}")
+    # Ruční obnovení jen při lokálním vývoji se servisním klíčem. Na veřejném
+    # nasazení se data obnovují sama (BigQuery s TTL), tlačítko by tam mohl
+    # zmáčknout kdokoli.
+    if credentials_path() is not None:
         if st.button("Obnovit z BigQuery", width="stretch", type="secondary"):
             st.cache_data.clear()
             D.load_raw_layers(force_refresh=True)

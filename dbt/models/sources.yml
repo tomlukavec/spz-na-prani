@@ -2,7 +2,8 @@ version: 2
 
 sources:
   - name: raw_data
-    database: "your-gcp-project"
+    # Stejný projekt, do kterého zapisuje dbt (project v profiles.yml)
+    database: "{{ target.project }}"
     schema: "spz_00"
     tables:
       - name: spz_raw

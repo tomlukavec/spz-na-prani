@@ -47,16 +47,18 @@ class Palette:
     diverging: list[str] = field(default_factory=list)
 
 
+# Povrchy a text tmavého režimu ladí k webu (noční #121211, měsíční #f7f7f5);
+# kategoriální, sekvenční i divergentní paleta zůstávají validované beze změny.
 DARK = Palette(
     mode="dark",
-    plane="#0c0d10",
-    surface="#141519",
-    surface_raised="#1b1d23",
-    ink="#ffffff",
-    ink_2="#c3c2b7",
-    ink_muted="#8b8a84",
-    grid="#24262c",
-    axis="#33363e",
+    plane="#121211",
+    surface="#181817",
+    surface_raised="#20201f",
+    ink="#f7f7f5",
+    ink_2="#cbcbc8",
+    ink_muted="#9e9e9c",
+    grid="#272725",
+    axis="#363634",
     hairline="rgba(255,255,255,0.09)",
     shadow="0 1px 2px rgba(0,0,0,0.4)",
     neutral="#4a4c53",
@@ -157,6 +159,8 @@ def _template(p: Palette) -> go.layout.Template:
     tpl = go.layout.Template()
     tpl.layout = go.Layout(
         colorway=p.series,
+        # Česká čísla: desetinná čárka, tisíce oddělené mezerou (54 392; 13,5 %).
+        separators=", ",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family=FONT_STACK, size=13, color=p.ink_2),
@@ -172,11 +176,12 @@ def _template(p: Palette) -> go.layout.Template:
         legend=dict(orientation="h", yanchor="bottom", y=1.015, xanchor="left", x=0,
                     font=dict(size=12, color=p.ink_2), bgcolor="rgba(0,0,0,0)",
                     itemsizing="constant", title=dict(text="")),
-        xaxis=dict(gridcolor=p.grid, gridwidth=1, zeroline=False,
+        # exponentformat="none": osy ukazují „40 000“, ne anglické „40k“.
+        xaxis=dict(gridcolor=p.grid, gridwidth=1, zeroline=False, exponentformat="none",
                    linecolor=p.axis, linewidth=1, ticks="outside", ticklen=4,
                    tickcolor="rgba(0,0,0,0)", tickfont=dict(size=11, color=p.ink_muted),
                    title=dict(font=dict(size=12, color=p.ink_muted)), automargin=True),
-        yaxis=dict(gridcolor=p.grid, gridwidth=1, zeroline=False,
+        yaxis=dict(gridcolor=p.grid, gridwidth=1, zeroline=False, exponentformat="none",
                    linecolor="rgba(0,0,0,0)", ticks="",
                    tickfont=dict(size=11, color=p.ink_muted),
                    title=dict(font=dict(size=12, color=p.ink_muted)), automargin=True),
@@ -214,8 +219,9 @@ def css() -> str:
     up_wash = "rgba(12,163,12,0.14)" if dark else "rgba(10,138,10,0.11)"
     down_wash = "rgba(208,59,59,0.15)" if dark else "rgba(198,47,47,0.10)"
     flat_wash = "rgba(255,255,255,0.07)" if dark else "rgba(11,11,11,0.06)"
-    sidebar_bg = "#08090c" if dark else "#efefeb"
-    hero_wash = ("linear-gradient(115deg, rgba(57,135,229,0.16), rgba(57,135,229,0.02) 62%)"
+    sidebar_bg = "#0d0d0c" if dark else "#efefeb"
+    hero_wash = ("linear-gradient(115deg, rgba(57,135,229,0.20), rgba(255,63,164,0.06) 58%, "
+                 "rgba(18,18,17,0) 82%)"
                  if dark else
                  "linear-gradient(115deg, rgba(42,120,214,0.10), rgba(42,120,214,0.01) 62%)")
 
@@ -264,6 +270,23 @@ p, li, label, .stMarkdown {{ color: var(--ink-2); }}
   display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.19em;
   text-transform: uppercase; color: var(--accent); margin-bottom: 0.85rem;
 }}
+.hero .h-badge {{
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+  margin: -0.2rem 0 1rem; padding: 0.38rem 0.85rem; border-radius: 999px;
+  background: var(--surface-raised); border: 1px solid var(--hairline);
+  font-size: 0.86rem; color: var(--ink-2);
+}}
+.hero .h-badge b {{ color: var(--ink); font-weight: 650; }}
+.hero .h-dot {{ width: 8px; height: 8px; border-radius: 50%; flex: none; }}
+.hero .h-badge-how {{ color: var(--ink-muted); font-size: 0.78rem; }}
+.hero .h-badge-how::before {{ content: "·"; margin-right: 0.5rem; }}
+
+/* --- Kontrola vlastní značky na Přehledu -------------------------------- */
+.pc-head {{ font-size: 1.02rem; font-weight: 650; color: var(--ink); margin: 0.6rem 0 0.5rem; }}
+.pc-head.free {{ color: var(--good); }}
+.pc-head.taken, .pc-head.invalid {{ color: var(--critical); }}
+.pc-sub {{ font-size: 0.8rem; color: var(--ink-muted); line-height: 1.45; margin-top: 0.3rem; }}
+
 .hero h1 {{
   font-size: 3.1rem !important; line-height: 1.03; font-weight: 760;
   letter-spacing: -0.042em; margin: 0 0 0.85rem 0 !important; color: var(--ink);

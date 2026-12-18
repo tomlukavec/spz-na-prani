@@ -28,8 +28,8 @@ plotly a Streamlitu), aby se vešel do 1 GB free tieru Streamlit Cloudu.
 Surové vrstvy se po odvození nedrží — na listu kvality z nich stačí
 předpočítané souhrny.
 
-Světlý a tmavý režim se řídí nastavením systému; přepnout jde v nabídce
-**⋮ → Settings → Appearance**.
+Výchozí je tmavý režim; přepnout jde v nabídce **⋮** vpravo nahoře
+(System, Light, Dark).
 
 ### Nasazení na Streamlit Community Cloud
 
@@ -38,6 +38,17 @@ Světlý a tmavý režim se řídí nastavením systému; přepnout jde v nabíd
 3. Deploy
 
 Žádné secrets nastavovat nemusíš — aplikace si vystačí s parquet snímkem.
+Volitelné secrets (App settings → Secrets) zapnou živá data a měření hledání:
+
+```toml
+gcp_project = "tvuj-projekt"
+ga4_measurement_id = "G-XXXXXXX"      # volitelné, měření hledaných značek
+ga4_api_secret = "..."                # Measurement Protocol API secret
+
+[gcp_service_account]                 # jen čtení: BigQuery Data Viewer + Job User
+type = "service_account"
+# ... obsah JSON klíče
+```
 
 ---
 
@@ -112,12 +123,37 @@ Pro spuštění ETL potřebuješ vlastní projekt v Google Cloud.
 2. Ulož ho jako `keys/bigquery_key.json` (celá složka je v `.gitignore`;
    šablona je v `keys/bigquery_key.example.json`).
 3. Zkopíruj `io_config.yaml.example` → `io_config.yaml`.
-4. Zkopíruj `dbt/profiles.example.yml` → `dbt/profiles.yml` a doplň projekt.
-5. V `dbt/models/sources.yml` nastav vlastní `database`.
-6. Spusť pipeline v Mage.ai a poté `dbt run`.
+4. Zkopíruj `dbt/profiles.example.yml` → `dbt/profiles.yml` a doplň v něm
+   svůj projekt.
+5. Spusť pipeline v Mage.ai (obsahuje i dbt modely).
+
+Žádné proměnné prostředí nejsou potřeba: exportér si projekt vezme
+z `project_id` v klíči a dbt z `profiles.yml`. `GCP_PROJECT_ID` jde použít jen
+jako volitelné přebití.
 
 Dashboard si identifikátor projektu nikdy nedrží v kódu — bere ho z proměnné
 `SPZ_BQ_PROJECT`, ze `st.secrets`, nebo z `project_id` v servisním klíči.
+
+---
+
+## Automatický denní refresh
+
+Pipeline běží v Mage.ai na VPS a dashboard čte BigQuery přímo:
+
+1. **Mage (Docker na VPS)** spouští pipeline podle
+   `pipelines/mdcr_registrace_značek/triggers.yaml` každý den v 04:30 UTC.
+   Stačí klíč v `keys/bigquery_key.json` a kontejner s `restart: unless-stopped`.
+2. **Extrakce** zkusí stažení až třikrát; **exportér** odmítne přepsat RAW,
+   když počet řádků proti minulému běhu spadne o víc než 10 %.
+3. **dbt** přestaví Staging a Marts.
+4. **Streamlit Cloud** se servisním klíčem v secrets (`[gcp_service_account]`)
+   čte všechny tři vrstvy
+   z BigQuery a drží je v cache 6 hodin; když BigQuery selže, spadne na parquet
+   snímek v repozitáři. Hlavička Přehledu ukazuje, k jakému dni data jsou.
+
+BigQuery bez billing účtu (sandbox) maže tabulky po 60 dnech; s denním
+refreshem se tabulky obnovují, ale bezpečnější je billing zapnout a výchozí
+expiraci datasetů zrušit.
 
 ---
 

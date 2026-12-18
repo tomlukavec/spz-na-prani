@@ -12,7 +12,7 @@ from core import semantics as sem
 from core.context import ctx, page_header
 from core.render import show
 from core.theme import C, SERIES
-from core.ui import (fmt_int, fmt_pct, kpi, note, panel, plate_gallery,
+from core.ui import (NBSP, fmt_int, fmt_pct, kpi, lede, note, panel, plate_gallery,
                      plate_svg, rank_table, section, spacer)
 
 ds, scope = ctx()
@@ -160,21 +160,12 @@ duel = pd.DataFrame([
 duel["celkem"] = duel["a"] + duel["b"]
 duel = duel[duel["celkem"] > 0].sort_values("celkem", ascending=False)
 
-c1, c2 = st.columns([1.35, 1], gap="large")
+# Jedna vizualizace: tabulka s poměrovým pruhem nese obě čísla i vítěze,
+# sloupcový graf by ukazoval stejná data podruhé.
+c1, c2 = st.columns([1.5, 1], gap="large")
 with c1:
-    with panel("Kolik značek obsahuje které slovo",
-               "hledá se v původním i dekódovaném zápisu, takže projde i „PIV0“"):
-        fig = ch.grouped_bar(duel, "souboj", ["a", "b"], height=340, y_title="značek")
-        # Identitu sloupců nesou přímé popisky, legenda by ukázala jen „a“ a „b“.
-        fig.data[0].text = duel["a_label"]
-        fig.data[1].text = duel["b_label"]
-        for tr in fig.data:
-            tr.textposition = "outside"
-            tr.textfont = dict(size=10, color=C["ink_muted"])
-            tr.cliponaxis = False
-        fig.update_layout(showlegend=False)
-        show(fig)
-with c2:
+    st.caption("Kolik značek obsahuje které slovo. Hledá se v původním i dekódovaném "
+               "zápisu, takže projde i „PIV0“.")
     rows_html = []
     for _, r in duel.iterrows():
         tot = max(r["celkem"], 1)
@@ -199,6 +190,18 @@ with c2:
         f"<tbody>{''.join(rows_html)}</tbody></table>",
         unsafe_allow_html=True,
     )
+with c2:
+    if len(duel):
+        d2 = duel.assign(ratio=duel[["a", "b"]].max(axis=1) / duel[["a", "b"]].min(axis=1).clip(lower=1))
+        lop, tight = d2.loc[d2["ratio"].idxmax()], d2.loc[d2["ratio"].idxmin()]
+
+        def _score(r) -> str:
+            win, lose = (r["a_label"], r["b_label"]) if r["a"] >= r["b"] else (r["b_label"], r["a_label"])
+            hi, lo = max(r["a"], r["b"]), min(r["a"], r["b"])
+            return f"<b>{win}</b> nad {lose} {fmt_int(hi)}{NBSP}:{NBSP}{fmt_int(lo)}"
+
+        lede(f"Nejjednoznačněji to dopadlo u souboje {_score(lop)}. "
+             f"Nejtěsnější je {_score(tight)}.")
 
 
 

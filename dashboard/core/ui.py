@@ -86,8 +86,12 @@ def panel(title: str, subtitle: str = ""):
         yield
 
 
-def hero(eyebrow: str, title: str, lead: str, meta: Sequence[tuple[str, str]] = ()) -> None:
-    """Úvodní blok listu — jasně říká, o čem report je."""
+def hero(eyebrow: str, title: str, lead: str, meta: Sequence[tuple[str, str]] = (),
+         badge: str = "") -> None:
+    """Úvodní blok listu: jasně říká, o čem report je.
+
+    `badge` je hotové HTML (např. štítek s aktuálností dat) nad nadpisem.
+    """
     meta_html = ""
     if meta:
         items = "".join(
@@ -96,7 +100,7 @@ def hero(eyebrow: str, title: str, lead: str, meta: Sequence[tuple[str, str]] = 
         )
         meta_html = f'<div class="h-meta">{items}</div>'
     st.markdown(
-        f'<div class="hero"><span class="h-eyebrow">{html.escape(eyebrow)}</span>'
+        f'<div class="hero"><span class="h-eyebrow">{html.escape(eyebrow)}</span>{badge}'
         f"<h1>{html.escape(title)}</h1>"
         f'<p class="h-lead">{lead}</p>{meta_html}</div>',
         unsafe_allow_html=True,
@@ -257,4 +261,17 @@ def status_chip(text: str, kind: str = "good") -> str:
     return (
         f'<span class="pill" style="border-color:{color}55">'
         f'<span style="color:{color};font-weight:700">{icon}</span>{html.escape(text)}</span>'
+    )
+
+
+def freshness_badge(as_of, source: str, today=None) -> str:
+    """Štítek „Data aktualizována k …“ se semaforem podle stáří dat."""
+    today = pd.Timestamp(today or pd.Timestamp.now()).normalize()
+    age = (today - pd.Timestamp(as_of).normalize()).days
+    kind = "good" if age <= 3 else "warning"
+    how = "obnovuje se každý den" if source == "bigquery" else "uložený snímek dat"
+    return (
+        f'<span class="h-badge"><span class="h-dot" style="background:{STATUS[kind]}"></span>'
+        f"Data aktualizována k <b>{fmt_date(as_of)}</b>"
+        f'<span class="h-badge-how">{html.escape(how)}</span></span>'
     )

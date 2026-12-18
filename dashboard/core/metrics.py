@@ -9,12 +9,20 @@ import pandas as pd
 # =============================================================================
 # Depozit ("uložení na RM") není dalším krokem trychtýře — značka do něj může
 # spadnout i bez zaevidovaného ukončení, proto se sleduje zvlášť.
+# Ukončení na vozidle také není krok k cíli, ale konec epizody (typicky výměna
+# vozu), proto stojí mimo trychtýř a počítá ho termination_summary().
 FUNNEL_STAGES = [
     ("Rezervace", "reserved_at"),
     ("Přidělení k VIN", "assigned_at"),
     ("Vydání na vozidlo", "issued_at"),
-    ("Ukončení na vozidle", "terminated_at"),
 ]
+
+
+def termination_summary(episodes: pd.DataFrame) -> dict:
+    """Kolik vydaných epizod už na vozidle skončilo."""
+    issued = int(episodes["issued_at"].notna().sum())
+    ended = int((episodes["issued_at"].notna() & episodes["terminated_at"].notna()).sum())
+    return {"issued": issued, "ended": ended, "share": ended / issued if issued else np.nan}
 
 
 def funnel_counts(episodes: pd.DataFrame) -> pd.DataFrame:

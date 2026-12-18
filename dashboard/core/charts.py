@@ -434,7 +434,11 @@ def funnel(stages: list[str], values: list[float], title: str = "",
             marker=dict(color=(colors or default)[: len(stages)],
                         line=dict(color=C["surface"], width=2)),
             connector=dict(line=dict(color=C["axis"], width=1, dash="dot")),
-            textinfo="value+percent initial",
+            # Explicitní český formát: bez něj Plotly zkracuje na „91.026k“.
+            text=[f"{v:,.0f}".replace(",", "\u202f")
+                  + f"<br>{(v / values[0] * 100 if values and values[0] else 0):.0f}\u202f%"
+                  for v in values],
+            texttemplate="%{text}",
             textfont=dict(color="#ffffff", size=12),
             hovertemplate="<b>%{y}</b><br>%{x:,.0f} · %{percentInitial:.1%} z rezervací<extra></extra>",
         )

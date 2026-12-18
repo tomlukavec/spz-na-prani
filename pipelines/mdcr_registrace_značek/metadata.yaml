@@ -107,7 +107,6 @@ tags:
 type: python
 uuid: mdcr_registrace_značek
 variables:
-  GCP_PROJECT_ID: your-gcp-project
   GCP_STAGING_DATASET: spz_10
 variables_dir: /home/src/mage_data/rzp_projekt
 widgets: []

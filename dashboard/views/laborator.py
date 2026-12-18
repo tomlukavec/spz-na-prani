@@ -10,6 +10,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from core import charts as ch
+from core import plates as plate_check
 from core import semantics as sem
 from core.context import ctx, page_header
 from core.render import show, table_view
@@ -245,39 +246,13 @@ with c1:
     st.markdown("**Zkuste si vlastní text**")
     raw = st.text_input("Text značky", value="M0J3AUT0", max_chars=8, key="pl_try",
                         help="Povoleny jsou číslice a písmena kromě G, O, Q a W.")
-    candidate = re.sub(r"[^A-Z0-9]", "", raw.upper())[:8]
+    candidate = plate_check.normalize(raw)
     if candidate:
         st.markdown(plate_svg(candidate, width=300), unsafe_allow_html=True)
-        problems = [c for c in candidate if c in sem.BANNED_LETTERS]
-        checks = []
-        if problems:
-            checks.append((STATUS["critical"], "✕",
-                           f"obsahuje zakázaná písmena: {', '.join(sorted(set(problems)))}"))
-        else:
-            checks.append((STATUS["good"], "✓", "všechny znaky jsou povolené"))
-        if len(candidate) != 8:
-            checks.append((STATUS["warning"], "!",
-                           f"značka na přání má 8 znaků, zadáno {len(candidate)}"))
-        else:
-            checks.append((STATUS["good"], "✓", "má přesně 8 znaků"))
-        taken = candidate in set(g["plate_id"])
-        checks.append((STATUS["critical"], "✕", "v registru už existuje") if taken
-                      else (STATUS["good"], "✓", "v tomto výběru registru zatím není"))
-        words = sem.detect_words((sem.decode_strict(candidate), sem.decode_loose(candidate)))
-        if words:
-            checks.append((SERIES[0], "•",
-                           "slovník rozpoznal: " + ", ".join(words)
-                           + f" → {sem.WORD_TO_THEME.get(words[0], '')}"))
+        # Obsazenost se ověřuje proti celému registru, ne jen proti filtru.
+        pc = plate_check.check_plate(candidate, ds.gold)
         spacer(8)
-        st.markdown(
-            "".join(
-                f"<div style='display:flex;gap:0.5rem;align-items:flex-start;"
-                f"margin-bottom:0.35rem;font-size:0.85rem;color:#c3c2b7'>"
-                f"<span style='color:{c};font-weight:700'>{i}</span><span>{t}</span></div>"
-                for c, i, t in checks
-            ),
-            unsafe_allow_html=True,
-        )
+        st.markdown(plate_check.checks_html(pc, C["ink_2"]), unsafe_allow_html=True)
         st.caption("Kontrola je orientační — o povolení značky rozhoduje registr vozidel.")
 with c2:
     st.markdown("**Hledat v registru**")

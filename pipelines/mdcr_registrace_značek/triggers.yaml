@@ -1,0 +1,9 @@
+# Denní obnova dat. Mage plánuje v UTC: 04:30 UTC = 05:30 v zimě, 06:30 v létě.
+# Scheduler soubor načte při dalším běhu a trigger se objeví v UI (Triggers).
+# Formát: https://docs.mage.ai/orchestration/triggers/configure-triggers-in-code
+triggers:
+- name: denni_obnova
+  schedule_type: time
+  schedule_interval: '30 4 * * *'
+  start_time: 2026-12-19 00:00:00
+  status: active

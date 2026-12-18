@@ -87,6 +87,12 @@ with c2:
         unsafe_allow_html=True,
     )
     spacer(10)
+    term = mx.termination_summary(e)
+    note(
+        f"Ukončení stojí mimo trychtýř: není to krok k cíli, ale konec epizody. "
+        f"Z {fmt_int(term['issued'])} vydaných epizod už {fmt_int(term['ended'])} "
+        f"({fmt_pct(term['share'])}) na vozidle skončilo, typicky při výměně vozu."
+    )
     stored_open = int((e["stored_at"].notna() & e["terminated_at"].isna()).sum())
     note(
         f"Depozit stojí mimo trychtýř: {fmt_int(int(e['stored_at'].notna().sum()))} epizod má "

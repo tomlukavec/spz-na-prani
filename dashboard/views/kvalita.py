@@ -382,8 +382,9 @@ with c1:
         f"<div style='font-size:0.8rem;color:#c3c2b7;line-height:1.6'>"
         f"<b style='color:{C['ink']}'>Projekt:</b> "
         f"{html.escape(BQ_PROJECT or 'neuveden (běží z lokální cache)')}<br>"
-        f"<b style='color:#fff'>Lokální cache:</b> "
-        f"{html.escape(str(meta.get('fetched_at', 'nepořízena')))}<br>"
+        f"<b style='color:#fff'>"
+        f"{'Načteno z BigQuery' if meta.get('source') == 'bigquery' else 'Snímek dat'}:</b> "
+        f"{html.escape(str(meta.get('fetched_at', 'nepořízen')).replace('T', ' '))}<br>"
         f"<b style='color:#fff'>Zdroj:</b> download.dataovozidlech.cz/seznamrzp"
         f"</div></div>",
         unsafe_allow_html=True,

@@ -7,6 +7,8 @@ a BigQuery se dotazuje jen při explicitním obnovení.
 from __future__ import annotations
 
 import json
+import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -23,8 +25,11 @@ from .config import (
     OBLAST_BY_PREFIX,
     STATUS_LABELS,
     credentials_path,
+    has_bigquery_access,
     table_ref,
 )
+
+_log = logging.getLogger(__name__)
 
 CACHE_FILES = {k: CACHE_DIR / f"{k}.parquet" for k in LAYERS}
 META_FILE = CACHE_DIR / "meta.json"
@@ -93,14 +98,43 @@ def cache_meta() -> dict:
     return {}
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
-def load_raw_layers(force_refresh: bool = False) -> dict[str, pd.DataFrame]:
-    """Vrátí syrové DataFrame pro všechny tři vrstvy (cache → BigQuery)."""
-    if not force_refresh and all(f.exists() for f in CACHE_FILES.values()):
-        return {k: pd.read_parquet(f) for k, f in CACHE_FILES.items()}
-    frames = fetch_from_bigquery()
-    write_cache(frames)
-    return frames
+# Jak často se veřejná aplikace ptá BigQuery na čerstvá data. Pipeline běží
+# jednou denně, šest hodin tedy stačí a dotazy zůstanou ve free tieru.
+LIVE_TTL_S = 6 * 3600
+
+
+def live_source_enabled() -> bool:
+    """Číst živě z BigQuery? Jen s přihlašovacími údaji a bez ručního vypnutí."""
+    if os.getenv("SPZ_DATA_SOURCE", "").lower() == "snapshot":
+        return False
+    return bool(BQ_PROJECT) and has_bigquery_access()
+
+
+def load_raw_layers(force_refresh: bool = False) -> tuple[dict[str, pd.DataFrame], dict]:
+    """Vrátí syrové DataFrame všech tří vrstev a popis, odkud přišly.
+
+    Pořadí: živě z BigQuery (jsou-li přihlašovací údaje), jinak parquet snímek
+    v repozitáři. Když BigQuery selže, aplikace spadne na snímek a dál běží.
+    Výsledek se zvlášť necachuje, drží ho jen :func:`load_dataset`, aby
+    v paměti Streamlit Cloudu nebyly syrové rámce dvakrát.
+    """
+    snapshot_ok = all(f.exists() for f in CACHE_FILES.values())
+    if force_refresh or live_source_enabled() or not snapshot_ok:
+        try:
+            frames = fetch_from_bigquery()
+            if force_refresh or not snapshot_ok:
+                write_cache(frames)
+            return frames, {
+                "source": "bigquery",
+                "fetched_at": datetime.now().isoformat(timespec="seconds"),
+                "rows": {k: int(len(v)) for k, v in frames.items()},
+            }
+        except Exception as exc:  # noqa: BLE001
+            if not snapshot_ok:
+                raise
+            _log.warning("BigQuery nedostupné, beru parquet snímek: %s", exc)
+    frames = {k: pd.read_parquet(f) for k, f in CACHE_FILES.items()}
+    return frames, {**cache_meta(), "source": "snapshot"}
 
 
 # =============================================================================
@@ -323,9 +357,9 @@ class Dataset:
         return len(self.gold.columns) - self.layers["marts"].n_columns
 
 
-@st.cache_data(show_spinner="Načítám datový model…", ttl=3600)
+@st.cache_data(show_spinner="Načítám datový model…", ttl=LIVE_TTL_S)
 def load_dataset(force_refresh: bool = False) -> Dataset:
-    frames = load_raw_layers(force_refresh=force_refresh)
+    frames, meta = load_raw_layers(force_refresh=force_refresh)
     raw, stg, gold_raw = frames["raw"], frames["staging"], frames["marts"]
 
     layers = {k: build_layer_info(k, df) for k, df in
@@ -342,7 +376,7 @@ def load_dataset(force_refresh: bool = False) -> Dataset:
 
     return Dataset(gold=gold, episodes=episodes, fleet=fleet,
                    registries=registries, layers=layers, parse_ok=parse_ok,
-                   meta=cache_meta())
+                   meta=meta)
 
 
 # =============================================================================

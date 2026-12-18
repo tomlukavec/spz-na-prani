@@ -1,5 +1,6 @@
-# Bez klíče `base` se Streamlit řídí nastavením operačního systému
-# a uživatel může režim přepnout (postranní panel nebo ⋮ → Settings).
+# Bez klíče `base` nabízí Streamlit v nabídce ⋮ volbu System / Light / Dark.
+# Výchozí tmavý režim zajišťuje dashboard/core/appearance.py (jednorázově),
+# `theme.base` by při definovaném [theme.light] i [theme.dark] nezabral.
 
 [theme]
 font = "sans-serif"
@@ -28,22 +29,23 @@ secondaryBackgroundColor = "#f7f7f4"
 borderColor = "#dcdbd4"
 
 [theme.dark]
+# Laděno k webu tomlukavec.github.io: noční podklad #121211, modrý akcent.
 primaryColor = "#3987e5"
-backgroundColor = "#0c0d10"
-secondaryBackgroundColor = "#141519"
-textColor = "#e9e9e5"
+backgroundColor = "#121211"
+secondaryBackgroundColor = "#1a1a19"
+textColor = "#f7f7f5"
 linkColor = "#6da7ec"
-borderColor = "#282a31"
-dataframeBorderColor = "#282a31"
-dataframeHeaderBackgroundColor = "#1b1d23"
-codeBackgroundColor = "#16181d"
+borderColor = "#2c2c2a"
+dataframeBorderColor = "#2c2c2a"
+dataframeHeaderBackgroundColor = "#1f1f1e"
+codeBackgroundColor = "#1a1a19"
 chartCategoricalColors = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"]
 chartSequentialColors = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#5598e7", "#3987e5", "#256abf", "#184f95", "#0d366b", "#0a2a55"]
 
 [theme.dark.sidebar]
-backgroundColor = "#08090c"
-secondaryBackgroundColor = "#111318"
-borderColor = "#242730"
+backgroundColor = "#0d0d0c"
+secondaryBackgroundColor = "#161615"
+borderColor = "#262624"
 
 [server]
 headless = true
