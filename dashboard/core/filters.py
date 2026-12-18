@@ -14,7 +14,7 @@ from .config import OBLAST_ORDER
 from .data import Dataset
 from .ui import fmt_int
 
-# Klíče všech filtrovacích widgetů — používá je tlačítko pro reset.
+# Klíče všech filtrovacích widgetů: používá je tlačítko pro reset.
 KEYS_MULTI = ("f_oblast", "f_registry", "f_status", "f_vtype", "f_theme",
               "f_brand", "f_model", "f_format")
 YEAR_BASIS = {
@@ -50,7 +50,7 @@ def sidebar_filters(ds: Dataset) -> Scope:
         basis_label = st.radio(
             "Rok se vztahuje k", list(YEAR_BASIS), key="f_basis", horizontal=True,
             help="„Rok vydání“ pracuje jen se značkami, které už jsou přiřazené "
-                 "k vozidlu — tedy s aktuálně jezdícím parkem.",
+                 "k vozidlu, tedy s aktuálně jezdícím parkem.",
         )
         basis_col, basis_word = YEAR_BASIS[basis_label]
 
@@ -95,12 +95,12 @@ def sidebar_filters(ds: Dataset) -> Scope:
             themes = sorted(t for t in g["primary_theme"].dropna().unique())
             f_theme = _multi("Hlavní téma", themes, "f_theme")
             fmt_opts = {
-                "8 znaků — automobily": 8,
-                "7 znaků — motocykly": 7,
+                "8 znaků (automobily)": 8,
+                "7 znaků (motocykly)": 7,
             }
             extra_lens = sorted(set(g["plate_len"]) - {7, 8})
             for n in extra_lens:
-                fmt_opts[f"{n} znaků — anomálie"] = n
+                fmt_opts[f"{n} znaků (anomálie)"] = n
             f_format = _multi("Formát značky", list(fmt_opts), "f_format",
                               "Motocyklová tabulka má o znak méně než automobilová.")
 
@@ -120,9 +120,9 @@ def sidebar_filters(ds: Dataset) -> Scope:
     if years:
         m &= g[basis_col].between(y0, y1)
         if basis_col != "res_year":
-            active["Rok"] = f"{y0}–{y1} ({basis_word})"
+            active["Rok"] = f"{y0}-{y1} ({basis_word})"
         elif (y0, y1) != (years[0], years[-1]):
-            active["Rok"] = f"{y0}–{y1}"
+            active["Rok"] = f"{y0}-{y1}"
 
     for col, sel, name in (
         ("oblast", f_oblast, "Oblast"),

@@ -3,10 +3,11 @@
 # `theme.base` by při definovaném [theme.light] i [theme.dark] nezabral.
 
 [theme]
-font = "sans-serif"
-headingFont = "sans-serif"
-baseRadius = "0.7rem"
-buttonRadius = "0.6rem"
+# Inter z Google Fonts, se systémovým písmem jako zálohou.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
+baseRadius = "0.85rem"
+buttonRadius = "999px"
 baseFontSize = 15
 showWidgetBorder = true
 

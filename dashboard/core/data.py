@@ -49,7 +49,7 @@ def _bq_client():
     # 1) Streamlit Cloud / secrets.toml
     try:
         secret = st.secrets["gcp_service_account"]
-    except Exception:  # noqa: BLE001 — secrets.toml nemusí existovat
+    except Exception:  # noqa: BLE001  (secrets.toml nemusí existovat)
         secret = None
     if secret:
         from google.oauth2 import service_account
@@ -142,7 +142,7 @@ def load_raw_layers(force_refresh: bool = False) -> tuple[dict[str, pd.DataFrame
 # =============================================================================
 def _naive(s: pd.Series) -> pd.Series:
     """Odstraní časovou zónu. Zdroj ukládá lokální český čas, BigQuery ho
-    interpretuje jako UTC — pro analýzu hodin/dnů chceme původní hodnoty."""
+    interpretuje jako UTC, pro analýzu hodin/dnů chceme původní hodnoty."""
     if isinstance(s.dtype, pd.DatetimeTZDtype):
         return s.dt.tz_localize(None)
     return s
@@ -161,7 +161,7 @@ def registry_lookup(stg: pd.DataFrame) -> pd.DataFrame:
 
 
 def _add_time_parts(df: pd.DataFrame, col: str, prefix: str) -> pd.DataFrame:
-    """Rozpad časového razítka na části. Úsporné typy — rámec se drží
+    """Rozpad časového razítka na části. Úsporné typy, rámec se drží
     v paměti celý běh a serializuje se do cache."""
     t = _naive(df[col])
     df[f"{prefix}_year"] = t.dt.year.astype("Int16")
@@ -209,7 +209,7 @@ def build_gold(gold_raw: pd.DataFrame, stg_raw: pd.DataFrame) -> pd.DataFrame:
     g["wait_bucket"] = pd.cut(
         g["wait_days_clean"].astype("float"),
         bins=[-0.1, 3, 7, 14, 30, 90, 365, 730],
-        labels=["0–3 dny", "4–7 dní", "8–14 dní", "15–30 dní", "1–3 měsíce", "3–12 měsíců", "1–2 roky"],
+        labels=["0-3 dny", "4-7 dní", "8-14 dní", "15-30 dní", "1-3 měsíce", "3-12 měsíců", "1-2 roky"],
     )
 
     ref = pd.Timestamp(_naive(gold_raw["reserved_at"]).max()).normalize()
@@ -217,7 +217,7 @@ def build_gold(gold_raw: pd.DataFrame, stg_raw: pd.DataFrame) -> pd.DataFrame:
 
     # Pozn.: převod textových sloupců na `category` by ušetřil dalších ~8 MB,
     # ale `value_counts()` pak vrací i kategorie s nulovým počtem. To by se
-    # muselo hlídat na všech ~40 místech, kde se počítají žebříčky — za tu
+    # muselo hlídat na všech ~40 místech, kde se počítají žebříčky, za tu
     # úsporu to nestojí.
     return g
 
@@ -242,7 +242,7 @@ def build_episodes(stg_raw: pd.DataFrame) -> pd.DataFrame:
 
     # Doby se počítají v KALENDÁŘNÍCH dnech, ne v rozdílu časových razítek.
     # Zdroj u ukončení eviduje pouze datum (100 % hodnot má čas 00:00:00),
-    # zatímco vydání nese plný čas — rozdíl timestampů by u značky vydané
+    # zatímco vydání nese plný čas, rozdíl timestampů by u značky vydané
     # a týž den ukončené vycházel jako −1 den. Kalendářní rozdíl tento
     # artefakt odstraní (501 → 124 skutečně nekonzistentních epizod)
     # a odpovídá i tomu, jak dobu čekání počítá dbt v Gold vrstvě.
@@ -258,7 +258,7 @@ def build_episodes(stg_raw: pd.DataFrame) -> pd.DataFrame:
     e["reached_stored"] = e["stored_at"].notna()
 
     # Skutečná pauza mezi vozy: od ukončení na jednom voze po vydání na dalším.
-    # (Pole `datum_ulozeni_na_rm` se k tomu nehodí — viz build_gap_note.)
+    # (Pole `datum_ulozeni_na_rm` se k tomu nehodí, viz build_gap_note.)
     e["next_issued_at"] = e.groupby("plate_id")["issued_at"].shift(-1)
     e["gap_days"] = (e["next_issued_at"].dt.normalize() - term_d).dt.days
     e["gap_days_clean"] = e["gap_days"].where(e["gap_days"].between(0, 1825))
@@ -297,7 +297,7 @@ def build_fleet_curve(episodes: pd.DataFrame) -> pd.DataFrame:
     return m
 
 
-# Původní sloupce Staging vrstvy — podle nich se hledají úplné duplicity.
+# Původní sloupce Staging vrstvy: podle nich se hledají úplné duplicity.
 STAGING_COLUMNS = ["plate_id", "reserved_at", "assigned_at", "issued_at",
                    "terminated_at", "stored_at", "vehicle_brand", "vehicle_model",
                    "registry_id", "registry_name"]
@@ -307,7 +307,7 @@ STAGING_COLUMNS = ["plate_id", "reserved_at", "assigned_at", "issued_at",
 class LayerInfo:
     """Souhrn jedné vrstvy skladu.
 
-    Surové rámce se v paměti nedrží — na listu kvality z nich potřebujeme
+    Surové rámce se v paměti nedrží, na listu kvality z nich potřebujeme
     jen počty a úplnost sloupců, což je pár kilobajtů místo desítek megabajtů.
     """
     key: str
@@ -371,7 +371,7 @@ def load_dataset(force_refresh: bool = False) -> Dataset:
     fleet = build_fleet_curve(episodes)
     registries = registry_lookup(stg)
 
-    # Surové rámce dál nedržíme — vše potřebné je v layers a v odvozených vrstvách.
+    # Surové rámce dál nedržíme, vše potřebné je v layers a v odvozených vrstvách.
     del raw, stg, gold_raw, frames
 
     return Dataset(gold=gold, episodes=episodes, fleet=fleet,

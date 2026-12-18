@@ -1,4 +1,4 @@
-"""List 5 — Laboratoř značek: textová analytika sedmi a osmi znaků."""
+"""List 5: Laboratoř značek, textová analytika sedmi a osmi znaků."""
 from __future__ import annotations
 
 import re
@@ -24,9 +24,8 @@ g = scope.gold
 page_header(
     "Detailní analýza · Textová analytika",
     "Laboratoř značek",
-    "Osm znaků, žádné G, O, Q ani W a zákaz hanlivého významu — v těchto mantinelech "
-    "vzniklo přes 54 tisíc nápadů. Tahle stránka rozebírá samotný text značky: "
-    "z čeho se skládá, jak se obchází chybějící písmena a co se lidé snaží sdělit.",
+    "Osm znaků bez G, O, Q a W: z čeho se text značky skládá, jak se obchází "
+    "chybějící písmena a co lidé sdělují.",
     scope,
 )
 
@@ -36,31 +35,31 @@ p8 = plates[plates.str.len() == 8]
 # =============================================================================
 # KPI
 # =============================================================================
-cols = st.columns(6, gap="small")
-for col, k in zip(cols, [
+KPIS = [
     dict(label="Analyzovaných značek", value=fmt_int(len(g)),
-         note_text=f"z toho {fmt_int(len(p8))} v osmiznakovém formátu"),
+         note_text=f"{fmt_int(len(p8))} osmiznakových", accent=SERIES[0]),
     dict(label="Průměrný podíl číslic", value=fmt_pct(g["digit_share"].mean()),
          note_text="zbytek tvoří písmena", accent=SERIES[0]),
-    dict(label="Používá 0 nebo 6 za písmeno", value=fmt_pct(g["uses_banned_subst"].mean()),
-         note_text="náhrada za zakázaná O a G", accent=SERIES[1]),
-    dict(label="Značek se slovem ve slovníku", value=fmt_pct(g["has_theme"].mean()),
-         note_text=f"{fmt_int(len(sem.ALL_WORDS))} klíčových slov v "
-                   f"{len(sem.ALL_THEMES)} tématech",
+    dict(label="0 nebo 6 místo písmene", value=fmt_pct(g["uses_banned_subst"].mean()),
+         note_text="náhrada za zakázané O a G", accent=SERIES[1]),
+    dict(label="Se slovem ze slovníku", value=fmt_pct(g["has_theme"].mean()),
+         note_text=f"{fmt_int(len(sem.ALL_WORDS))} slov v {len(sem.ALL_THEMES)} tématech",
          accent=SERIES[1]),
     dict(label="Palindromů", value=fmt_int(g["is_palindrome"].sum()),
-         note_text="čte se stejně zepředu i zezadu", accent=SERIES[4]),
-    dict(label="Se čtyřnásobným opakováním", value=fmt_int(g["has_quad"].sum()),
-         note_text="např. 7777, 00000", accent=SERIES[4]),
-]):
-    with col:
-        kpi(**k)
+         note_text="čtou se stejně oběma směry", accent=SERIES[4]),
+    dict(label="Čtyřnásobné opakování", value=fmt_int(g["has_quad"].sum()),
+         note_text="např. 7777 nebo 00000", accent=SERIES[4]),
+]
+for row in (KPIS[:3], KPIS[3:]):
+    for col, k in zip(st.columns(3, gap="small"), row):
+        with col:
+            kpi(**k)
 
 # =============================================================================
 # 01 Zakázaná písmena
 # =============================================================================
 section("Čtyři písmena, která na značce nesmí být",
-        "G · O · Q · W — a jak si s tím řidiči poradili")
+        "G · O · Q · W a jak je řidiči obcházejí")
 
 freq = Counter("".join(plates))
 alphabet = list("0123456789") + list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -98,35 +97,29 @@ with c2:
                   color=SERIES[1], height=360))
 
 zero = freq.get("0", 0)
-most_letter = max((c for c in alphabet if c.isalpha()), key=lambda c: freq.get(c, 0))
 note(
-    f"Nula je s <b>{fmt_int(zero)}</b> výskyty nejčastějším znakem celého registru — "
-    f"častějším než kterékoli písmeno (nejsilnější je <b>{most_letter}</b> s "
-    f"{fmt_int(freq.get(most_letter, 0))}). Není to náhoda: písmeno O je na značce "
-    "zakázané, takže kdo chce napsat SLONI, MOTOR nebo BOSS, musí sáhnout po nule. "
-    "Stejnou roli hraje šestka místo G. Důvod zákazu je praktický: G, O a Q se "
-    "na tabulce snadno pletou s nulou i mezi sebou, W se v českém pravopisu "
-    "prakticky nevyskytuje."
+    f"Nula je s <b>{fmt_int(zero)}</b> výskyty nejčastějším znakem registru. "
+    "Písmeno O je zakázané, takže kdo chce napsat BOSS nebo MOTOR, sáhne po nule "
+    "(a místo G po šestce)."
 )
 
 # =============================================================================
 # 02 Poziční mapa
 # =============================================================================
 section("Kde na značce který znak stojí",
-        "podíl znaku v rámci dané pozice · jen osmiznakový formát")
+        "podíl znaku na pozici, jen osmiznakové značky")
 
 if len(p8) > 100:
     mat = sem.char_position_matrix(p8, 8)
     norm = (mat / mat.sum(axis=0)).T * 100          # pozice v řádcích, znaky ve sloupcích
-    show(ch.heatmap(norm, title="Poziční rozložení znaků (% v rámci pozice)",
+    show(ch.heatmap(norm, title="Podíl znaků na každé pozici (%)",
                     height=340, hover_label="podíl v pozici (%)",
                     colorbar_title="% pozice"))
     first = mat.iloc[:, 0].idxmax()
     last = mat.iloc[:, 7].idxmax()
     st.caption(
-        f"Nejčastější znak na první pozici je **{first}**, na poslední **{last}**. "
-        "Rozdíly mezi pozicemi vypovídají o tom, jak lidé značku skládají — "
-        "číslice se hromadí na krajích jako výplň, písmena drží střed slova."
+        f"Na první pozici vede **{first}**, na poslední **{last}**. "
+        "Číslice se drží na krajích jako výplň, písmena uprostřed."
     )
 else:
     st.info("Pro zvolený výběr není dost osmiznakových značek.")
@@ -160,8 +153,8 @@ only_digits = int(g["is_all_digits"].sum())
 only_letters = int((g["n_digits"] == 0).sum())
 st.caption(
     f"Čistě číselných značek je {fmt_int(only_digits)} "
-    f"({fmt_pct(only_digits / max(len(g), 1))}). Naopak značek bez jediné číslice je "
-    f"v registru {fmt_int(only_letters)} — samá písmena se tedy prakticky nevydávají."
+    f"({fmt_pct(only_digits / max(len(g), 1))}), čistě písmenných "
+    f"{fmt_int(only_letters)}."
 )
 
 # =============================================================================
@@ -174,14 +167,14 @@ if len(wf):
     c1, c2 = st.columns([1.4, 1], gap="medium")
     with c1:
         top_w = wf.head(60).copy()
-        # Osm pevných odstínů, deváté a další téma se slévá do neutrální skupiny —
+        # Osm pevných odstínů, deváté a další téma se slévá do neutrální skupiny:
         # kategoriální odstíny se nikdy necyklují.
         rank = top_w.groupby("theme")["n"].sum().sort_values(ascending=False)
         keep = list(rank.head(8).index)
         top_w["skupina"] = np.where(top_w["theme"].isin(keep), top_w["theme"],
                                     "Ostatní témata")
         groups = keep + (["Ostatní témata"] if (~top_w["theme"].isin(keep)).any() else [])
-        palette = dict(zip(groups, SERIES[:8] + ["#4a4c53"]))
+        palette = dict(zip(groups, SERIES[:8] + [C["neutral"]]))
         grp_tot = top_w.groupby("skupina")["n"].sum()
         labels = ["Slova"] + groups + top_w["word"].tolist()
         parents = [""] + ["Slova"] * len(groups) + top_w["skupina"].tolist()
@@ -213,8 +206,8 @@ PATTERNS = [
     ("Palindromy", g["is_palindrome"], "čtou se stejně zepředu i zezadu"),
     ("Čtyři a více stejných znaků", g["has_quad"], "vizuálně nejnápadnější typ značky"),
     ("Souvislá číselná řada", g["is_sequential"], "např. 12345678"),
-    ("Vypadá jako datum", g["is_date_like"], "formát DDMMRRRR — narozeniny a výročí"),
-    ("Obsahuje letopočet", g["contains_year"], "čtyřčíslí 1950–2049 uvnitř značky"),
+    ("Vypadá jako datum", g["is_date_like"], "formát DDMMRRRR, narozeniny a výročí"),
+    ("Obsahuje letopočet", g["contains_year"], "čtyřčíslí 1950 až 2049 uvnitř značky"),
     ("Jen číslice", g["is_all_digits"], "žádné písmeno"),
 ]
 pat = pd.DataFrame([{"vzor": name, "n": int(mask.sum()), "popis": desc}
@@ -239,7 +232,7 @@ with c2:
 # =============================================================================
 # 06 Dekodér a vyhledávání
 # =============================================================================
-section("Dekodér a vyhledávání", "jak by značka vypadala a co v registru už existuje")
+section("Dekodér a vyhledávání", "vyzkoušejte vlastní text a hledejte v registru")
 
 c1, c2 = st.columns([1, 1.3], gap="medium")
 with c1:
@@ -253,7 +246,7 @@ with c1:
         pc = plate_check.check_plate(candidate, ds.gold)
         spacer(8)
         st.markdown(plate_check.checks_html(pc, C["ink_2"]), unsafe_allow_html=True)
-        st.caption("Kontrola je orientační — o povolení značky rozhoduje registr vozidel.")
+        st.caption("Kontrola je orientační, o povolení rozhoduje registr vozidel.")
 with c2:
     st.markdown("**Hledat v registru**")
     q = st.text_input("Část textu značky", value="BOSS", key="pl_search",
@@ -270,7 +263,7 @@ with c2:
             gal = hit.sort_values("reserved_at", ascending=False).head(9)
             plate_gallery(
                 gal["plate_id"].tolist(),
-                [f"{r.brand_clean.title() if r.brand_clean != 'Neuvedeno' else '—'} · "
+                [f"{r.brand_clean.title() if r.brand_clean != 'Neuvedeno' else 'neuvedeno'} · "
                  f"{pd.Timestamp(r.reserved_at):%Y}" for r in gal.itertuples()],
                 width=175,
             )

@@ -2,14 +2,14 @@
 
 Datová pipeline a analytický dashboard nad otevřenými daty Ministerstva dopravy ČR
 o **registračních značkách na přání**. Od ledna 2016 si řidič může koupit vlastní
-text na značku — za deset let jich vzniklo přes 54 tisíc.
+text na značku, za deset let jich vzniklo přes 54 tisíc.
 
 Projekt má dvě části: **ETL** (Mage.ai + dbt + BigQuery, medailonová architektura)
 a **dashboard** (Streamlit, jedenáct listů).
 
 ---
 
-## Rychlý start — jen dashboard
+## Rychlý start: jen dashboard
 
 Dashboard funguje **bez jakýchkoli přihlašovacích údajů**. V repozitáři je
 parquet snímek všech tří vrstev (`dashboard/.cache/`, ~10 MB), takže se spustí
@@ -25,7 +25,7 @@ Podrobnosti k dashboardu: [`dashboard/README.md`](dashboard/README.md).
 
 Dashboard se drží pod **50 MB dat v paměti** (RSS ~450 MB včetně pandas,
 plotly a Streamlitu), aby se vešel do 1 GB free tieru Streamlit Cloudu.
-Surové vrstvy se po odvození nedrží — na listu kvality z nich stačí
+Surové vrstvy se po odvození nedrží, na listu kvality z nich stačí
 předpočítané souhrny.
 
 Výchozí je tmavý režim; přepnout jde v nabídce **⋮** vpravo nahoře
@@ -37,7 +37,7 @@ Výchozí je tmavý režim; přepnout jde v nabídce **⋮** vpravo nahoře
 2. Repository: tento repozitář · Branch: `main` · **Main file path: `dashboard/app.py`**
 3. Deploy
 
-Žádné secrets nastavovat nemusíš — aplikace si vystačí s parquet snímkem.
+Žádné secrets nastavovat nemusíš, aplikace si vystačí s parquet snímkem.
 Volitelné secrets (App settings → Secrets) zapnou živá data a měření hledání:
 
 ```toml
@@ -59,34 +59,34 @@ Portál dopravy  →  RAW (spz_00)  →  Staging (spz_10)  →  Marts (spz_20)  
    CSV, cp1250       Mage.ai            dbt                  dbt              Streamlit
 ```
 
-### 1. Extrakce — `data_loaders/extract_spz.py`
+### 1. Extrakce: `data_loaders/extract_spz.py`
 
 Stáhne CSV (~10 MB) z `download.dataovozidlech.cz/seznamrzp`, načte ho
 v kódování `cp1250` a normalizuje názvy sloupců (odstranění diakritiky,
 mezer a speciálních znaků přes `unicodedata`).
 
-### 2. RAW vrstva — `data_exporters/load_spz.py`
+### 2. RAW vrstva: `data_exporters/load_spz.py`
 
 Import do `spz_00.spz_raw`. Všechny hodnoty jdou do BigQuery jako `STRING`
-a `NaN` se převádí na prázdný řetězec — jinak by se do skladu dostal text
+a `NaN` se převádí na prázdný řetězec, jinak by se do skladu dostal text
 „nan“. RAW vrstva je tedy věrný log zdroje, bez interpretace.
 
-### 3. Staging — `dbt/models/staging/transform_spz.sql`
+### 3. Staging: `dbt/models/staging/transform_spz.sql`
 
 Typování a čištění. České datum `DD.MM.YYYY H:MM:SS` se parsuje pomocí
 `SAFE.PARSE_TIMESTAMP`, prázdné řetězce a texty `None` / `nan` se přes
 zanořený `NULLIF` mění na skutečné `NULL`.
 
-Granularita: **jedna epizoda značky** — jedna značka na jednom vozidle
+Granularita: **jedna epizoda značky**, tedy jedna značka na jednom vozidle
 v jednom období.
 
-### 4. Marts — `dbt/models/marts/spz_overview.sql`
+### 4. Marts: `dbt/models/marts/spz_overview.sql`
 
 Golden record. `QUALIFY ROW_NUMBER() OVER (PARTITION BY plate_id ...) = 1`
 ponechá poslední stav každé značky, takže tabulka odpovídá otázce „kolik
 existuje značek“. Dále přidává:
 
-- **dekódování textu** — `TRANSLATE` převádí číslice na vizuálně podobná
+- **dekódování textu**: `TRANSLATE` převádí číslice na vizuálně podobná
   písmena (`B055` → `BOSS`),
 - **kategorizaci** obsahu značky přes RegEx,
 - odvozené příznaky `is_currently_active`, `days_to_issue`.
@@ -100,13 +100,13 @@ existuje značek“. Dále přidává:
 ## Co se v datech ukázalo
 
 - **Písmena G, O, Q a W** se na značku na přání použít nesmí. V celém registru
-  není jediný jejich výskyt — a proto je **nula nejčastější znak databáze**,
+  není jediný jejich výskyt, a proto je **nula nejčastější znak databáze**,
   častější než kterékoli písmeno. Kdo chce napsat `BOSS`, napíše `B0SS`.
-- **Sedmiznakový formát není chyba** — 99 % motocyklů má o znak kratší tabulku
+- **Sedmiznakový formát není chyba**: 99 % motocyklů má o znak kratší tabulku
   než automobily.
 - **Pole `datum_ulozeni_na_rm` není depozit**, ale konec platnosti záznamu
   (`valid_to`). U 97,6 % epizod se rovná datu rezervace té následující.
-- **Pondělí a středa** drží 57 % všech rezervací — klasické úřední dny.
+- **Pondělí a středa** drží 57 % všech rezervací, klasické úřední dny.
   V datech je vidět i pauza na oběd.
 - Nejprodávanější **Škoda je v registru až třetí**, před ní Mercedes-Benz a BMW.
 
@@ -131,7 +131,7 @@ Pro spuštění ETL potřebuješ vlastní projekt v Google Cloud.
 z `project_id` v klíči a dbt z `profiles.yml`. `GCP_PROJECT_ID` jde použít jen
 jako volitelné přebití.
 
-Dashboard si identifikátor projektu nikdy nedrží v kódu — bere ho z proměnné
+Dashboard si identifikátor projektu nikdy nedrží v kódu, bere ho z proměnné
 `SPZ_BQ_PROJECT`, ze `st.secrets`, nebo z `project_id` v servisním klíči.
 
 ---
@@ -159,5 +159,5 @@ expiraci datasetů zrušit.
 
 ## Zdroj dat
 
-[Portál dopravy — Data o vozidlech](https://www.dataovozidlech.cz),
+[Portál dopravy, Data o vozidlech](https://www.dataovozidlech.cz),
 Ministerstvo dopravy ČR. Otevřená data, sada *Seznam RZ na přání*.

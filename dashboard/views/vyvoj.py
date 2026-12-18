@@ -1,4 +1,4 @@
-"""List 2 — Vývoj v čase: trend, sezónnost, kohorty."""
+"""List 2: Vývoj v čase. Trend, sezónnost, kohorty."""
 from __future__ import annotations
 
 import numpy as np
@@ -11,7 +11,7 @@ from core.context import ctx, page_header
 from core.data import CZ_DOW, CZ_MONTHS, ts_counts
 from core.render import show, table_view
 from core.theme import SERIES
-from core.ui import fmt_int, fmt_num, fmt_pct, note, section
+from core.ui import fmt_int, fmt_num, fmt_pct, kpi, note, section
 
 ds, scope = ctx()
 g = scope.gold
@@ -22,16 +22,15 @@ cur_month = as_of.to_period("M").to_timestamp()
 page_header(
     "Detailní analýza · Časová řada",
     "Vývoj v čase",
-    "Poptávka po značkách na přání roste nepřetržitě od roku 2016. Tato stránka rozkládá "
-    "růst na trend, sezónnost a chování jednotlivých ročníků — a odděluje tok "
-    "(kolik značek přibylo) od stavu (kolik jich reálně jezdí).",
+    "Poptávka po značkách na přání roste od roku 2016: trend, sezónnost, ročníky "
+    "a přírůstky proti aktivnímu parku.",
     scope,
 )
 
 # =============================================================================
 # 01 Trend
 # =============================================================================
-section("Trend podle zvolené události", "poslední neúplný měsíc je z grafů vyloučen")
+section("Trend podle zvolené události", "bez posledního neúplného měsíce")
 
 c = st.columns([1, 1, 2.4], gap="medium")
 with c[0]:
@@ -48,37 +47,30 @@ COL = {"Rezervace": "reserved_at", "Vydání na vozidlo": "issued_at",
 FREQ = {"Měsíc": "M", "Čtvrtletí": "Q", "Rok": "Y"}[gran]
 ROLL = {"Měsíc": 12, "Čtvrtletí": 4, "Rok": None}[gran]
 ROLL_LBL = {"Měsíc": "klouzavý průměr 12 M", "Čtvrtletí": "klouzavý průměr 4 Q", "Rok": ""}[gran]
+GRAN_ADJ = {"Měsíc": "měsíční", "Čtvrtletí": "čtvrtletní", "Rok": "roční"}[gran]
 
 ts = ts_counts(g, COL, FREQ)
 ts = ts[ts["period"] < cur_month] if FREQ == "M" else ts[ts["period"].dt.year < as_of.year]
 
 show(ch.line_ts(ts, "period", "n", color=SERIES[0], rolling=ROLL,
                 rolling_label=ROLL_LBL or "klouzavý průměr",
-                title=f"{metric} — {gran.lower()}ní řada",
+                title=f"{metric} · {GRAN_ADJ} řada",
                 y_title=f"{metric.lower()} / {gran.lower()}", height=360))
 
 c1, c2, c3 = st.columns(3, gap="medium")
 peak = ts.loc[ts["n"].idxmax()] if len(ts) else None
 with c1:
-    st.markdown(
-        f"<div class='card'><b style='color:#fff'>Vrchol řady</b><br>"
-        f"<span style='font-size:1.4rem;color:#fff;font-weight:650'>{fmt_int(peak['n'])}</span> "
-        f"<span style='color:#8b8a84'>· {peak['period']:%m/%Y}</span></div>"
-        if peak is not None else "", unsafe_allow_html=True)
+    kpi(label="Vrchol řady",
+        value=fmt_int(peak["n"]) if peak is not None else "-",
+        note_text=f"v období {peak['period']:%m/%Y}" if peak is not None else "bez dat")
 with c2:
     avg_recent = ts.tail(12)["n"].mean() if len(ts) >= 12 else np.nan
     avg_first = ts.head(12)["n"].mean() if len(ts) >= 12 else np.nan
-    st.markdown(
-        f"<div class='card'><b style='color:#fff'>Průměr posledních 12 období</b><br>"
-        f"<span style='font-size:1.4rem;color:#fff;font-weight:650'>{fmt_num(avg_recent, 0)}</span> "
-        f"<span style='color:#8b8a84'>· na začátku řady {fmt_num(avg_first, 0)}</span></div>",
-        unsafe_allow_html=True)
+    kpi(label="Průměr za 12 období", value=fmt_num(avg_recent, 0),
+        note_text=f"na začátku řady {fmt_num(avg_first, 0)}")
 with c3:
     tot = int(ts["n"].sum())
-    st.markdown(
-        f"<div class='card'><b style='color:#fff'>Celkem v řadě</b><br>"
-        f"<span style='font-size:1.4rem;color:#fff;font-weight:650'>{fmt_int(tot)}</span> "
-        f"<span style='color:#8b8a84'>událostí</span></div>", unsafe_allow_html=True)
+    kpi(label="Celkem v řadě", value=fmt_int(tot), note_text="součet uzavřených období")
 
 # =============================================================================
 # 02 Tok vs. stav
@@ -102,18 +94,15 @@ with c2:
                     y_title="značek na silnici", height=340, rolling=None))
 
 net_12 = int(fleet.tail(12)["delta"].sum())
-churn = fleet.tail(12)["terminated"].sum() / max(fleet.tail(12)["issued"].sum(), 1)
 note(
-    f"Za posledních 12 uzavřených měsíců přibylo čistě <b>{fmt_int(net_12)}</b> aktivních značek. "
-    f"Na každých 100 vydaných značek připadá <b>{fmt_num(churn * 100, 0)}</b> ukončených — "
-    "registr tedy zdaleka není nasycený a odliv zůstává výrazně pod přílivem."
+    f"Za posledních 12 měsíců přibylo čistě <b>{fmt_int(net_12)}</b> aktivních značek. "
+    "Odliv zůstává hluboko pod přílivem, registr zdaleka není nasycený."
 )
 
 # =============================================================================
 # 03 Sezónnost
 # =============================================================================
-section("Sezónnost a rytmus úředních hodin",
-        "časová razítka zdroje jsou v místním čase, hodina rezervace je proto vypovídající")
+section("Sezónnost a rytmus úředních hodin", "časová razítka jsou v místním čase")
 
 s = mx.seasonality(g, "res_month", "res_dow", "res_hour")
 c1, c2, c3 = st.columns(3, gap="medium")
@@ -133,22 +122,16 @@ with c3:
                   y_title="rezervací"))
 
 work_hours = int(g.loc[g["res_hour"].between(7, 17), "res_hour"].count())
-weekend = int(g.loc[g["res_dow"] >= 5, "res_dow"].count())
-dow_counts = g["res_dow"].value_counts()
-mon_wed = int(dow_counts.get(0, 0) + dow_counts.get(2, 0))
 note(
-    f"<b>Data nejsou o poptávce, ale o úřednících.</b> "
-    f"{fmt_pct(work_hours / max(g['res_hour'].notna().sum(), 1))} rezervací nese časové "
-    f"razítko mezi 7. a 18. hodinou a o víkendu vzniklo za deset let jen "
-    f"{fmt_int(weekend)} záznamů. Nejsilnější jsou pondělí a středa — klasické úřední dny "
-    f"českých registrů vozidel — které dohromady drží {fmt_pct(mon_wed / max(len(g), 1))} "
-    "všech rezervací. V poledne je v datech zřetelná pauza na oběd."
+    "Data vypovídají spíš o úřednících než o poptávce: "
+    f"<b>{fmt_pct(work_hours / max(g['res_hour'].notna().sum(), 1))}</b> rezervací vzniká "
+    "mezi 7. a 18. hodinou. Nejsilnější jsou úřední dny, pondělí a středa."
 )
 
 # =============================================================================
 # 04 Heatmapa rok × měsíc
 # =============================================================================
-section("Intenzita poptávky rok po roce", "počet rezervací v jednotlivých měsících")
+section("Intenzita poptávky rok po roce", "počet rezervací po měsících")
 
 hm = (g.dropna(subset=["res_year", "res_month"])
         .groupby(["res_year", "res_month"]).size().unstack(fill_value=0))
@@ -166,14 +149,13 @@ with c2:
                           title="Meziroční změna (uzavřené roky)", height=380))
 table_view(
     hm.reset_index().rename(columns={"index": "rok"}),
-    "Zobrazit matici rok × měsíc v tabulce",
+    "Zobrazit tabulku rok × měsíc",
 )
 
 # =============================================================================
 # 05 Kohorty
 # =============================================================================
-section("Přežití ročníků vydání",
-        "jaký podíl značek z daného ročníku je po N letech stále na původním vozidle")
+section("Přežití ročníků vydání", "podíl značek stále na původním vozidle")
 
 co = mx.cohort_survival(g)
 if len(co):
@@ -197,17 +179,15 @@ if len(co):
                            reference={f"medián ≈ {med_days // 365} r. {med_days % 365} dní":
                                       (med_days, 0.5)}))
     note(
-        f"Polovina značek zůstane na jednom vozidle přibližně <b>{med_days / 365.25:.1f} roku</b> "
-        "(Kaplanův–Meierův odhad nad epizodami Staging vrstvy, cenzorované epizody se počítají "
-        "jako dosud běžící). Značka ale nekončí — po prodeji vozu se ve většině případů "
-        "přenáší na další auto, což je vidět na listu <i>Životní cyklus</i>."
+        f"Polovina značek zůstane na jednom vozidle zhruba <b>{fmt_num(med_days / 365.25, 1)} roku</b>. "
+        "Po prodeji vozu ale značka obvykle přejde na další auto, viz list <i>Životní cyklus</i>."
     )
     table_view(
         co.assign(rate=co["rate"].map(lambda v: fmt_pct(v)))
           .rename(columns={"cohort": "ročník vydání", "year": "let od vydání",
                            "alive": "stále aktivních", "base": "základna",
                            "rate": "míra přežití"}),
-        "Zobrazit kohortní data v tabulce",
+        "Zobrazit kohorty v tabulce",
     )
 else:
     st.info("Pro zvolený výběr není dost dat na kohortní analýzu.")
@@ -215,7 +195,7 @@ else:
 # =============================================================================
 # 06 Rychlost vyřízení v čase
 # =============================================================================
-section("Zrychluje se vyřízení žádosti?", "medián a horní decil doby mezi rezervací a vydáním")
+section("Zrychluje se vyřízení žádosti?", "medián a 90. percentil čekání na vydání")
 
 wt = (g.dropna(subset=["wait_days_clean", "res_year"])
         .groupby("res_year")["wait_days_clean"]
@@ -238,7 +218,6 @@ with c2:
     show(ch.bar_h(wb.dropna(), "bucket", "n", title="Rozložení doby čekání",
                   color=SERIES[0], height=340))
 st.caption(
-    "Doba čekání je počítána jako rozdíl kalendářních dnů mezi rezervací a vydáním. "
-    "Záporné hodnoty a hodnoty nad dva roky (dohromady méně než 0,1 % záznamů) "
-    "jsou z výpočtu vyloučeny jako chyby pořadí událostí ve zdroji."
+    "Čekání = kalendářní dny od rezervace do vydání. Záporné hodnoty a hodnoty nad "
+    "dva roky (pod 0,1 % záznamů) jsou vyřazené jako chyby zdroje."
 )

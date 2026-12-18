@@ -16,7 +16,7 @@ BQ_LOCATION = os.getenv("SPZ_BQ_LOCATION", "EU")
 
 
 def _bq_project() -> str:
-    """Identifikátor GCP projektu — nikdy není zapsaný v kódu.
+    """Identifikátor GCP projektu, nikdy není zapsaný v kódu.
 
     Hledá se v proměnné prostředí, v `st.secrets` a nakonec v servisním klíči.
     Když není k dispozici nic, dashboard běží jen z lokální parquet cache
@@ -34,7 +34,7 @@ def _bq_project() -> str:
         acc = st.secrets.get("gcp_service_account")
         if acc and acc.get("project_id"):
             return str(acc["project_id"])
-    except Exception:  # noqa: BLE001 — mimo Streamlit nebo bez secrets.toml
+    except Exception:  # noqa: BLE001  (mimo Streamlit nebo bez secrets.toml)
         pass
     key_file = _find_credentials()
     if key_file is not None:
@@ -116,7 +116,7 @@ APP_URL = "https://spz-na-prani.streamlit.app/"
 BANNED_LETTERS = ("G", "O", "Q", "W")
 
 # Prefix kódu registračního místa (kod_rm_pro_rzp) odpovídá historickému
-# krajskému uspořádání ČR z let 1960–2000, které registr vozidel dodnes používá.
+# krajskému uspořádání ČR z let 1960-2000, které registr vozidel dodnes používá.
 OBLAST_BY_PREFIX = {
     31: "Praha",
     32: "Střední Čechy",

@@ -1,4 +1,4 @@
-"""List — Síň slávy: co je v registru k vidění, k zasmání a k zamyšlení."""
+"""List Síň slávy: co je v registru k vidění, k zasmání a k zamyšlení."""
 from __future__ import annotations
 
 from collections import Counter
@@ -13,7 +13,7 @@ from core.context import ctx, page_header
 from core.render import show
 from core.theme import C, SERIES
 from core.ui import (NBSP, fmt_int, fmt_pct, kpi, lede, note, panel, plate_gallery,
-                     plate_svg, rank_table, section, spacer)
+                     plate_svg, plural, rank_table, section, spacer)
 
 ds, scope = ctx()
 g = scope.gold
@@ -21,10 +21,8 @@ g = scope.gold
 page_header(
     "Příběh 04 · Kuriozity",
     "Síň slávy",
-    "Osm znaků, zákaz písmen G, O, Q a W a zákaz hanlivého významu. V takhle úzkém "
-    "prostoru se za deset let objevilo přes padesát tisíc nápadů — od vyznání lásky "
-    "přes reklamu na vlastní firmu až po vzkazy ostatním řidičům. "
-    "Tahle stránka je výběr toho nejlepšího, co registr nabízí.",
+    "Výběr toho nejlepšího z registru: vyznání lásky, reklama na vlastní firmu "
+    "i vzkazy ostatním řidičům.",
     scope,
 )
 
@@ -46,7 +44,7 @@ def gallery_for(mask: pd.Series, n: int = 8, width: int = 178,
     else:
         caps = [f"{r.registry_name.title()}" for r in pick.itertuples()]
     plate_gallery(pick["plate_id"].tolist(), caps, width=width)
-    st.caption(f"Celkem {fmt_int(len(sub))} značek v této kategorii.")
+    st.caption(f"Celkem {fmt_int(len(sub))} značek.")
 
 
 # =============================================================================
@@ -61,31 +59,39 @@ if longest_word is not None:
     hit = g[g["words"].map(lambda v: longest_word in sem.split_words(v))]
     longest_plate = hit.iloc[0]["plate_id"] if len(hit) else None
 
-cols = st.columns(6, gap="small")
-for col, k in zip(cols, [
-    dict(label="Značek se čitelným vzkazem", value=fmt_int(int(g["has_theme"].sum())),
-         note_text=f"{fmt_pct(g['has_theme'].mean())} registru obsahuje slovo ze slovníku"),
-    dict(label="Nejčastější slovo",
-         value=top_word["word"].title() if top_word is not None else "–",
-         note_text=(f"{fmt_int(top_word['n'])}× · {top_word['theme'].lower()}"
-                    if top_word is not None else ""), accent=SERIES[1]),
-    dict(label="Nejdelší slovo na značce",
-         value=longest_word.title() if longest_word else "–",
-         note_text=(f"{len(longest_word)} znaků · např. {longest_plate}"
-                    if longest_word and longest_plate else
-                    "rozpoznané slovníkem v dekódované podobě"), accent=SERIES[1]),
-    dict(label="Palindromů", value=fmt_int(int(g["is_palindrome"].sum())),
-         note_text="čtou se stejně zepředu i zezadu", accent=SERIES[4]),
-    dict(label="Značek na supersportech",
-         value=fmt_int(int(g["brand_clean"].str.upper().isin(
-             {"FERRARI", "LAMBORGHINI", "MCLAREN", "BUGATTI", "ASTON MARTIN",
-              "MASERATI", "BENTLEY", "ROLLS-ROYCE", "PORSCHE"}).sum())),
-         note_text="Ferrari, Lamborghini, Porsche a spol.", accent=SERIES[4]),
-    dict(label="Různých rozpoznaných slov", value=fmt_int(len(words)),
-         note_text=f"ze slovníku o {fmt_int(len(sem.ALL_WORDS))} heslech", accent=SERIES[6]),
-]):
-    with col:
-        kpi(**k)
+# Dvě symetrické řady po třech: nahoře slova, dole kuriozity.
+KPI_ROWS = [
+    [
+        dict(label="Značek se vzkazem", value=fmt_int(int(g["has_theme"].sum())),
+             note_text=f"{fmt_pct(g['has_theme'].mean())} registru", accent=SERIES[1]),
+        dict(label="Nejčastější slovo",
+             value=top_word["word"].title() if top_word is not None else "-",
+             note_text=(f"{fmt_int(top_word['n'])}× · {top_word['theme'].lower()}"
+                        if top_word is not None else "žádné slovo"), accent=SERIES[1]),
+        dict(label="Různých slov", value=fmt_int(len(words)),
+             note_text=f"ze slovníku o {fmt_int(len(sem.ALL_WORDS))} heslech", accent=SERIES[1]),
+    ],
+    [
+        dict(label="Nejdelší slovo",
+             value=longest_word.title() if longest_word else "-",
+             note_text=(f"{len(longest_word)} znaků · např. {longest_plate}"
+                        if longest_word and longest_plate else
+                        "v dekódovaném textu"), accent=SERIES[4]),
+        dict(label="Palindromů", value=fmt_int(int(g["is_palindrome"].sum())),
+             note_text="čtou se stejně oběma směry", accent=SERIES[4]),
+        dict(label="Značek na supersportech",
+             value=fmt_int(int(g["brand_clean"].str.upper().isin(
+                 {"FERRARI", "LAMBORGHINI", "MCLAREN", "BUGATTI", "ASTON MARTIN",
+                  "MASERATI", "BENTLEY", "ROLLS-ROYCE", "PORSCHE"}).sum())),
+             note_text="Ferrari, Lamborghini a spol.", accent=SERIES[4]),
+    ],
+]
+for i, kpi_items in enumerate(KPI_ROWS):
+    if i:
+        spacer(8)
+    for col, k in zip(st.columns(3, gap="large"), kpi_items):
+        with col:
+            kpi(**k)
 
 # =============================================================================
 # 01 Síň slávy
@@ -147,7 +153,7 @@ DUELS = [
 
 
 def word_hits(word: str) -> int:
-    """Kolik značek slovo obsahuje — v původním i dekódovaném zápisu."""
+    """Kolik značek slovo obsahuje, v původním i dekódovaném zápisu."""
     return int((g["decoded_strict"].str.contains(word, na=False)
                 | g["decoded_loose"].str.contains(word, na=False)).sum())
 
@@ -164,8 +170,7 @@ duel = duel[duel["celkem"] > 0].sort_values("celkem", ascending=False)
 # sloupcový graf by ukazoval stejná data podruhé.
 c1, c2 = st.columns([1.5, 1], gap="large")
 with c1:
-    st.caption("Kolik značek obsahuje které slovo. Hledá se v původním i dekódovaném "
-               "zápisu, takže projde i „PIV0“.")
+    st.caption("Počítá se i dekódovaný zápis, takže projde i „PIV0“.")
     rows_html = []
     for _, r in duel.iterrows():
         tot = max(r["celkem"], 1)
@@ -243,11 +248,8 @@ if len(ser):
         top_ser["popis"] = top_ser["vzor"] + "  ·  " + top_ser["úřad"].str.title()
         rank_table(top_ser, "popis", "kusů", ("Vzor a úřad", "Kusů"),
                    limit=14, color=SERIES[6])
-        st.caption(
-            f"Nalezeno {fmt_int(len(ser))} sérií — skupin značek, které se u téhož "
-            "úřadu liší jedinou číslicí na stejné pozici. Typicky jde o firemní "
-            "flotily nebo o sourozenecké sady."
-        )
+        st.caption(f"Nalezeno {fmt_int(len(ser))} sérií: značky u téhož úřadu, "
+                   "které se liší jedinou číslicí. Často firemní flotily.")
     with c2:
         pick = st.selectbox(
             "Prohlédnout sérii",
@@ -262,7 +264,7 @@ if len(ser):
         info = g[g["plate_id"].isin(members)].set_index("plate_id")
         caps = [
             (info.loc[p, "brand_clean"].title()
-             if p in info.index and info.loc[p, "brand_clean"] != "Neuvedeno" else "—")
+             if p in info.index and info.loc[p, "brand_clean"] != "Neuvedeno" else "nepřiděleno")
             for p in members
         ]
         plate_gallery(list(members), caps, width=172)
@@ -316,8 +318,9 @@ if len(rep):
 fewest = g[g["n_unique_chars"] > 0].nsmallest(1, "n_unique_chars")
 if len(fewest):
     f0 = fewest.iloc[0]
+    n_uc = int(f0["n_unique_chars"])
     records.append(("Nejmenší abeceda", f0["plate_id"],
-                    f"jen {int(f0['n_unique_chars'])} různé znaky",
+                    f"jen {n_uc} {plural(n_uc, 'znak', 'různé znaky', 'různých znaků')}",
                     f0["registry_name"].title()))
 
 cols = st.columns(3, gap="medium")
@@ -326,9 +329,8 @@ for i, (title, plate, value, sub) in enumerate(records):
         st.markdown(
             f"<div class='plate-card'><div class='plate-title'>{title}</div>"
             f"{plate_svg(plate, width=210)}"
-            f"<div style='margin-top:0.45rem;font-size:0.82rem;color:{C['ink']};"
-            f"font-weight:600'>{value}</div>"
-            f"<div style='font-size:0.74rem;color:{C['ink_muted']}'>{sub}</div></div>",
+            f"<div class='card-value'>{value}</div>"
+            f"<div class='card-sub'>{sub}</div></div>",
             unsafe_allow_html=True,
         )
         spacer(10)
@@ -336,7 +338,7 @@ for i, (title, plate, value, sub) in enumerate(records):
 # =============================================================================
 # 06 Exotika
 # =============================================================================
-section("Na čem to jezdí", "značky na vozech, které v Česku nepotkáte každý den")
+section("Na čem to jezdí", "exotické vozy s vlastní značkou")
 
 EXOTIC = {"FERRARI", "LAMBORGHINI", "MCLAREN", "BUGATTI", "ASTON MARTIN", "MASERATI",
           "BENTLEY", "ROLLS-ROYCE", "LOTUS", "MORGAN", "KOENIGSEGG", "PAGANI"}
@@ -364,9 +366,8 @@ with c2:
 
 themed_share_ex = ex["has_theme"].mean() if len(ex) else np.nan
 note(
-    f"Na exotických vozech nese čitelný vzkaz <b>{fmt_pct(themed_share_ex)}</b> značek, "
-    f"zatímco v celém registru je to {fmt_pct(g['has_theme'].mean())}. "
-    "Kdo si pořídí Ferrari, chce to zpravidla dát vědět i tabulkou."
+    f"Na exotických vozech nese vzkaz <b>{fmt_pct(themed_share_ex)}</b> značek, "
+    f"v celém registru {fmt_pct(g['has_theme'].mean())}. Kdo má Ferrari, chce to dát vědět."
     if pd.notna(themed_share_ex) else
-    "Pro zvolený výběr nejsou k dispozici žádné exotické vozy."
+    "Ve zvoleném výběru nejsou žádné exotické vozy."
 )

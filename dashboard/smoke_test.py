@@ -1,4 +1,4 @@
-"""Rychlý test dashboardu — projde všechny listy a ověří, že se vykreslí.
+"""Rychlý test dashboardu: projde všechny listy a ověří, že se vykreslí.
 
 Spuštění:
     python dashboard/smoke_test.py          # samostatně

@@ -6,13 +6,15 @@ vrstva hoveru jako výchozí stav a legenda jen tam, kde jsou dvě a více séri
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from .theme import C, DIVERGING, SEQ_DEEP, SEQ_R, SERIES
+from .theme import C, DIVERGING, FONT_STACK, SEQ_DEEP, SEQ_R, SERIES
 
-CORNER = 4          # zaoblení konce sloupce (px)
+CORNER = 6          # zaoblení konce sloupce (px)
 GAPLINE = 1.6       # mezera mezi výplněmi, kreslená barvou povrchu
 MARKER = 9
 
@@ -61,9 +63,9 @@ def line_ts(
     fig.add_trace(
         go.Scatter(
             x=d[x], y=d[y], mode="lines", name=y_title or y,
-            line=dict(color=color, width=2, shape="linear"),
+            line=dict(color=color, width=2.4, shape="linear"),
             fill="tozeroy" if fill else None,
-            fillcolor=_alpha(color, 0.13),
+            fillgradient=_fade(color, 0.30) if fill else None,
             hovertemplate=f"<b>%{{x|%m/%Y}}</b><br>{hover_fmt}<extra></extra>",
         )
     )
@@ -78,6 +80,10 @@ def line_ts(
         )
     if end_label and len(d):
         last = d.iloc[-1]
+        fig.add_trace(go.Scatter(
+            x=[last[x]], y=[last[y]], mode="markers", showlegend=False, hoverinfo="skip",
+            marker=dict(size=9, color=color, line=dict(color=C["surface"], width=2.5)),
+        ))
         fig.add_annotation(
             x=last[x], y=last[y], text=f"<b>{last[y]:,.0f}</b>".replace(",", " "),
             showarrow=False, xanchor="left", xshift=8, font=dict(color=C["ink"], size=12),
@@ -298,13 +304,31 @@ def heatmap(
     text_fmt: str | None = None, colorbar_title: str = "", reverse_y: bool = False,
 ) -> go.Figure:
     z = matrix.values.astype(float)
+    text = None
+    if text_fmt:
+        # Prázdné buňky (např. kohorta, která ještě nemohla dožít) zůstanou bez textu,
+        # Plotly by jinak vypsal „NaN“. Desetinná místa se berou z formátu "%{text:.1f}".
+        m = re.search(r"\.(\d+)f", text_fmt)
+        dec = int(m.group(1)) if m else 0
+        text = [["" if np.isnan(v) else f"{v:.{dec}f}".replace(".", ",") for v in row] for row in z]
+    zmin = zmax = None
+    if zmid is not None and np.isfinite(z).any():
+        # Index se středem v 1,0 nemá smysl kreslit do záporu: stupnice jde od
+        # nejmenší skutečné hodnoty a divergentní rampa se zlomí přesně v zmid.
+        zmin = min(float(np.nanmin(z)), zmid)
+        zmax = max(float(np.nanmax(z)), zmid + 1e-9)
+        colorscale = _div_around(zmid, zmin, zmax)
+        zmid = None
+    xs = [str(c) for c in matrix.columns]
+    # Dlouhé popisky sloupců by se nahoře srazily s titulkem, dáme je dolů.
+    x_side = "top" if max((len(c) for c in xs), default=0) <= 6 else "bottom"
     fig = go.Figure(
         go.Heatmap(
-            z=z, x=[str(c) for c in matrix.columns], y=[str(i) for i in matrix.index],
-            colorscale=colorscale or scale_seq(), zmid=zmid,
-            xgap=2, ygap=2,
-            text=np.round(z, 2) if text_fmt else None,
-            texttemplate=text_fmt, textfont=dict(size=10, color=C["ink"]),
+            z=z, x=xs, y=[str(i) for i in matrix.index],
+            colorscale=colorscale or scale_seq(), zmid=zmid, zmin=zmin, zmax=zmax,
+            xgap=3, ygap=3, hoverongaps=False,
+            text=text, texttemplate="%{text}" if text_fmt else None,
+            textfont=dict(size=10),
             hovertemplate=f"<b>%{{y}}</b> · %{{x}}<br>{hover_label}: %{{z:,.2f}}<extra></extra>",
             colorbar=dict(title=dict(text=colorbar_title, side="right"),
                           outlinewidth=0, thickness=10, len=0.8,
@@ -312,7 +336,7 @@ def heatmap(
         )
     )
     fig.update_layout(title=title, height=height,
-                      xaxis=dict(showgrid=False, side="top", ticks=""),
+                      xaxis=dict(showgrid=False, side=x_side, ticks=""),
                       yaxis=dict(showgrid=False, autorange="reversed" if reverse_y else True))
     return fig
 
@@ -371,7 +395,7 @@ def treemap(
             labels=labels, parents=parents, values=values, branchvalues="total",
             marker=dict(colors=colors, line=dict(color=C["surface"], width=2), cornerradius=6),
             textinfo="label+value+percent root",
-            textfont=dict(size=12, color="#ffffff", family="system-ui, sans-serif"),
+            textfont=dict(size=12, color="#ffffff", family=FONT_STACK),
             hovertemplate=f"<b>%{{label}}</b><br>%{{value:,.0f}} {hover_unit}"
                           "<br>%{percentRoot:.1%} z celku<extra></extra>",
             pathbar=dict(visible=False),
@@ -387,7 +411,7 @@ def seq_colors(values, ramp: list[str] | None = None) -> list[str]:
 
     Pro plochy, kde se potkávají všechny dvojice naráz (treemapa, choropleth),
     je bezpečnější magnitudu kódovat jednou rampou než osmi kategoriemi.
-    Největší hodnota dostane nejtmavší krok — a protože jde o plochy s bílým
+    Největší hodnota dostane nejtmavší krok. Protože jde o plochy s bílým
     popiskem uvnitř, rampa začíná až u kroků, kde text drží kontrast.
     """
     ramp = ramp or SEQ_DEEP
@@ -433,7 +457,8 @@ def funnel(stages: list[str], values: list[float], title: str = "",
             y=stages, x=values, orientation="h",
             marker=dict(color=(colors or default)[: len(stages)],
                         line=dict(color=C["surface"], width=2)),
-            connector=dict(line=dict(color=C["axis"], width=1, dash="dot")),
+            connector=dict(fillcolor=_alpha(SERIES[0], 0.14),
+                           line=dict(color=C["axis"], width=1, dash="dot")),
             # Explicitní český formát: bez něj Plotly zkracuje na „91.026k“.
             text=[f"{v:,.0f}".replace(",", "\u202f")
                   + f"<br>{(v / values[0] * 100 if values and values[0] else 0):.0f}\u202f%"
@@ -480,11 +505,19 @@ def scatter_quadrant(
     fig.add_vline(x=np.log10(xmed) if log_x else xmed,
                   line=dict(color=C["axis"], width=1, dash="dot"))
     top = df.nlargest(annotate_top, size)
-    for _, r in top.iterrows():
-        fig.add_annotation(x=r[x], y=r[y], text=str(r[label]), showarrow=False,
-                           yshift=16, font=dict(size=10, color=C["ink_2"]))
+    same_y: dict[float, int] = {}
+    for _, r in top.sort_values(x).iterrows():
+        # Popisky na stejné výšce se střídají nad a pod bublinou, ať se nepřekrývají.
+        k = round(float(r[y]), 1)
+        n = same_y.get(k, 0)
+        same_y[k] = n + 1
+        # Na logaritmické ose se i poloha popisku zadává v log10.
+        fig.add_annotation(x=np.log10(r[x]) if log_x else r[x], y=r[y], text=str(r[label]),
+                           showarrow=False, yshift=18 if n % 2 == 0 else -18,
+                           font=dict(size=10.5, color=C["ink_2"]))
     fig.update_layout(title=title, height=height,
-                      xaxis=dict(title=x_title, type="log" if log_x else "linear"),
+                      xaxis=dict(title=x_title, type="log" if log_x else "linear",
+                                 dtick=1 if log_x else None),
                       yaxis=dict(title=y_title))
     return fig
 
@@ -522,8 +555,8 @@ def step_curve(
     color = color or SERIES[0]
     fig = go.Figure(
         go.Scatter(
-            x=df[x], y=df[y], mode="lines", line=dict(color=color, width=2, shape="hv"),
-            fill="tozeroy", fillcolor=_alpha(color, 0.12),
+            x=df[x], y=df[y], mode="lines", line=dict(color=color, width=2.4, shape="hv"),
+            fill="tozeroy", fillgradient=_fade(color, 0.28),
             hovertemplate=f"{x_title}: %{{x:,.0f}}<br>{y_title}: %{{y:{yformat}}}<extra></extra>",
         )
     )
@@ -540,7 +573,7 @@ def step_curve(
 
 def bullet_row(
     df: pd.DataFrame, label: str, value: str, target: str,
-    title: str = "", height: int | None = None,
+    title: str = "", height: int | None = None, target_label: str = "celkový průměr",
 ) -> go.Figure:
     """Vodorovné porovnání hodnoty vůči referenci (tenká značka + ryska)."""
     d = df.iloc[::-1]
@@ -556,7 +589,7 @@ def bullet_row(
         go.Scatter(
             y=d[label].astype(str), x=d[target], mode="markers",
             marker=dict(symbol="line-ns", size=18, line=dict(color=C["ink"], width=2)),
-            name="celkový průměr", hovertemplate="průměr: %{x:,.1f}<extra></extra>",
+            name=target_label, hovertemplate=f"{target_label}: %{{x:,.1f}}<extra></extra>",
         )
     )
     fig.update_layout(title=title, height=height or max(200, 26 * len(d) + 70),
@@ -568,6 +601,23 @@ def bullet_row(
 # =============================================================================
 # Pomocné
 # =============================================================================
+def _div_around(mid: float, lo: float, hi: float) -> list[list]:
+    """Divergentní rampa, jejíž neutrální střed leží na hodnotě `mid` v rozsahu lo..hi."""
+    pos = (mid - lo) / (hi - lo) if hi > lo else 0.5
+    k = len(DIVERGING) // 2
+    left, right = DIVERGING[: k + 1], DIVERGING[k:]
+    scale = [[pos * i / k, c] for i, c in enumerate(left)]
+    scale += [[pos + (1 - pos) * i / k, c] for i, c in enumerate(right)][1:]
+    if pos <= 0:                      # vše nad středem: jen pravá půlka
+        scale = [[i / k, c] for i, c in enumerate(right)]
+    return scale
+
+
+def _fade(hex_color: str, a: float) -> dict:
+    """Svislý přechod pod křivkou: u osy průhledný, u čáry s krytím `a`."""
+    return dict(type="vertical", colorscale=[[0, _alpha(hex_color, 0.0)], [1, _alpha(hex_color, a)]])
+
+
 def _alpha(hex_color: str, a: float) -> str:
     h = hex_color.lstrip("#")
     r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)

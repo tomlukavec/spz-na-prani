@@ -1,4 +1,4 @@
-"""List 4 — Vozidla: na čem značky na přání jezdí."""
+"""List 4: Vozidla. Na čem značky na přání jezdí."""
 from __future__ import annotations
 
 import pandas as pd
@@ -20,10 +20,8 @@ as_of = pd.Timestamp(ds.gold["reserved_at"].max()).tz_localize(None)
 page_header(
     "Detailní analýza · Vozový park",
     "Vozidla",
-    "Značka na přání není rovnoměrně rozprostřená po vozovém parku. Nejprodávanější "
-    "domácí Škoda je v registru až třetí — před ní jsou Mercedes-Benz a BMW. "
-    "Tato stránka porovnává výrobce, modely a typy vozidel a hledá, které kombinace "
-    "vozu a tématu značky jdou spolu.",
+    "Nejprodávanější Škoda je mezi značkami na přání až třetí, před ní jsou "
+    "Mercedes-Benz a BMW.",
     scope,
 )
 
@@ -40,31 +38,31 @@ premium_share = known["is_premium"].mean()
 prem_trend_now = known.loc[known["res_year"] == as_of.year - 1, "is_premium"].mean()
 prem_trend_old = known.loc[known["res_year"] <= 2018, "is_premium"].mean()
 
-cols = st.columns(6, gap="small")
-for col, k in zip(cols, [
-    dict(label="Vozidel se známou značkou", value=fmt_int(len(known)),
-         note_text=f"{fmt_pct(1 - len(known) / max(len(g), 1))} záznamů čeká na přidělení"),
-    dict(label="Nejčastější značka", value=top_brand.index[0].title() if len(top_brand) else "–",
+kpis = [
+    dict(label="Vozů se známou značkou", value=fmt_int(len(known)),
+         note_text=f"{fmt_pct(1 - len(known) / max(len(g), 1))} záznamů zatím bez vozu"),
+    dict(label="Nejčastější značka", value=top_brand.index[0].title() if len(top_brand) else "-",
          note_text=(f"{fmt_int(top_brand.iloc[0])} vozů · "
-                    f"{fmt_pct(top_brand.iloc[0] / len(known))} známých značek")
-         if len(top_brand) else "", accent=SERIES[1]),
+                    f"{fmt_pct(top_brand.iloc[0] / len(known))} známých")
+         if len(top_brand) else "bez dat", accent=SERIES[1]),
     dict(label="Prémiový segment", value=fmt_pct(premium_share),
          delta=(prem_trend_now - prem_trend_old) if pd.notna(prem_trend_old) else None,
-         delta_label="vs. ročníky 2016–2018", delta_unit="p. b.", accent=SERIES[1],
-         note_text="Mercedes, BMW, Audi, Porsche, Volvo a další"),
+         delta_label="vs. 2016-2018", delta_unit="p. b.", accent=SERIES[1],
+         note_text="Mercedes, BMW, Audi a další"),
     dict(label="Motocykly", value=fmt_int(len(moto)),
          note_text=f"{fmt_pct(len(moto) / max(len(g), 1))} registru", accent=SERIES[4]),
     dict(label="Různých značek vozidel", value=fmt_int(known["brand_clean"].nunique()),
-         note_text="včetně přívěsů, strojů a překlepů ve zdroji", accent=SERIES[6]),
-    dict(label="Průměrné čekání: moto vs. auto",
+         note_text="vč. přívěsů, strojů a překlepů", accent=SERIES[6]),
+    dict(label="Průměr čekání moto/auto",
          value=f"{fmt_num(moto['wait_days_clean'].mean(), 0)} / "
                f"{fmt_num(cars['wait_days_clean'].mean(), 0)}", unit="dní",
-         note_text="medián je u obou shodně "
-                   f"{fmt_num(cars['wait_days_clean'].median(), 0)} dní",
+         note_text=f"medián u obou {fmt_num(cars['wait_days_clean'].median(), 0)} dní",
          accent=SERIES[2]),
-]):
-    with col:
-        kpi(**k)
+]
+for row in (kpis[:3], kpis[3:]):
+    for col, k in zip(st.columns(3, gap="small"), row):
+        with col:
+            kpi(**k)
 
 # =============================================================================
 # 01 Žebříček značek
@@ -125,23 +123,19 @@ with c2:
 
 prem_min, prem_max = prem["prem"].min(), prem["prem"].max()
 note(
-    f"<b>Prémiový segment je pozoruhodně stabilní.</b> Za deset let se jeho podíl drží "
-    f"v pásmu {fmt_pct(prem_min)} – {fmt_pct(prem_max)}, přestože celkový objem rezervací "
-    "vzrostl více než trojnásobně. Značka na přání se tedy nedemokratizovala ani "
-    "neposunula výš — noví zájemci přicházejí ze všech segmentů rovnoměrně."
+    "Prémiový segment je stabilní: za deset let se drží mezi "
+    f"<b>{fmt_pct(prem_min)} a {fmt_pct(prem_max)}</b>, i když objem rezervací "
+    "vzrostl víc než trojnásobně."
 )
 note(
-    "Kategorie <i>brand_category</i> pochází přímo z Gold vrstvy (dbt model "
-    "<code>spz_overview</code>), která sjednocuje varianty zápisu výrobce "
-    "(např. „MB“, „MERCEDES BENZ“ a „MERCEDES-BENZ“). Zbytek je vidět jako „Ostatní“ — "
-    "právě proto je vedle toho užitečný i syrový sloupec <code>vehicle_brand</code>."
+    "Kategorie <i>brand_category</i> pochází z Gold vrstvy (<code>spz_overview</code>), "
+    "která sjednocuje zápisy výrobce, např. „MB“ a „MERCEDES-BENZ“."
 )
 
 # =============================================================================
 # 03 Značka × téma
 # =============================================================================
-section("Které auto ke které značce",
-        "index nadreprezentace tématu u dané značky vozidla · 1,0 = celorepublikový průměr")
+section("Které auto ke které značce", "index nadreprezentace, 1,0 = průměr ČR")
 
 themed = g[g["has_theme"] & (g["brand_clean"] != "Neuvedeno")]
 if len(themed) > 300:
@@ -151,20 +145,19 @@ if len(themed) > 300:
     lift.index = [i.title() for i in lift.index]
     order = sub["primary_theme"].value_counts().index.tolist()
     lift = lift[[c for c in order if c in lift.columns]]
-    show(ch.heatmap(lift, title="Nadreprezentace tématu značky podle výrobce vozu",
+    show(ch.heatmap(lift, title="Témata značek podle výrobce vozu",
                     colorscale=ch.scale_div(), zmid=1.0, height=470,
                     text_fmt="%{text:.1f}", hover_label="index nadreprezentace",
                     colorbar_title="index"))
     top3 = lift.stack().sort_values(ascending=False).head(3)
     st.caption(
-        "Nejsilnější kombinace ve výběru: "
-        + " · ".join(f"**{b}** + „{t}“ ({v:.1f}×)" for (b, t), v in top3.items())
-        + ". Index nad 1 znamená, že je dvojice častější, než by odpovídalo nezávislému "
-          "rozdělení. Prázdná buňka znamená méně než 8 značek — tam by byl index jen šum."
+        "Nejsilnější dvojice: "
+        + " · ".join(f"**{b}** + „{t}“ ({fmt_num(v, 1)}×)" for (b, t), v in top3.items())
+        + ". Prázdná buňka znamená méně než 8 značek."
     )
     table_view(
         lift.round(2).reset_index().rename(columns={"index": "Značka vozidla"}),
-        "Zobrazit matici indexů v tabulce",
+        "Zobrazit indexy v tabulce",
     )
 else:
     st.info("Pro zvolený výběr není dost tematicky zařazených značek.")
@@ -172,8 +165,7 @@ else:
 # =============================================================================
 # 04 Rychlost podle značky
 # =============================================================================
-section("Kde se na značku čeká nejdéle",
-        "medián doby mezi rezervací a vydáním · svislá ryska = celorepublikový medián")
+section("Kde se na značku čeká nejdéle", "medián čekání na vydání, ryska = medián ČR")
 
 speed = (known.groupby("brand_clean")
               .agg(n=("plate_id", "size"), med=("wait_days_clean", "median"),
@@ -187,16 +179,16 @@ c1, c2 = st.columns(2, gap="medium")
 with c1:
     slow = speed.nlargest(12, "med")
     show(ch.bullet_row(slow, "brand_clean", "med", "ref",
-                       title="Nejdelší čekání (min. 150 vozů)", height=380))
+                       title="Nejdelší čekání (min. 150 vozů)", height=380, target_label="medián všech"))
 with c2:
     fast = speed.nsmallest(12, "med").sort_values("med", ascending=False)
     show(ch.bullet_row(fast, "brand_clean", "med", "ref",
-                       title="Nejkratší čekání (min. 150 vozů)", height=380))
+                       title="Nejkratší čekání (min. 150 vozů)", height=380, target_label="medián všech"))
 
 # =============================================================================
 # 05 Modely
 # =============================================================================
-section("Nejčastější modely", "obchodní označení tak, jak je vedeno v registru")
+section("Nejčastější modely", "obchodní označení podle registru")
 
 models = (g.dropna(subset=["vehicle_model"])
             .assign(model=lambda d: d["brand_clean"].str.title() + " " + d["vehicle_model"])
@@ -212,17 +204,16 @@ with c1:
     rank_table(top_m, "model", "n", ("Model", "Značek"),
                extra={"_akt": "Aktivních"}, limit=18, color=SERIES[0])
 with c2:
-    st.markdown("**Rozložení počtu značek na jeden model**")
+    st.markdown("**Značek na jeden model**")
     dist = models["n"].value_counts().sort_index().reset_index()
     dist.columns = ["pocet_znacek", "modelu"]
     dist["pocet_znacek"] = dist["pocet_znacek"].astype(str)
     show(ch.bar_v(dist.head(20), "pocet_znacek", "modelu",
-                  title="Kolik modelů má kolik značek na přání",
+                  title="Kolik modelů má kolik značek",
                   y_title="počet modelů", height=300, color=SERIES[6]))
     st.caption(
-        f"Celkem {fmt_int(len(models))} různých modelů. "
-        f"{fmt_pct((models['n'] == 1).mean())} z nich má v registru jedinou značku na přání — "
-        "dlouhý ocas rozdělení je typický pro individuální, nikoli firemní poptávku."
+        f"{fmt_pct((models['n'] == 1).mean())} z {fmt_int(len(models))} modelů má jedinou "
+        "značku na přání, typicky jde o individuální poptávku."
     )
 
 st.download_button(

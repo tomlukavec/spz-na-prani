@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from contextlib import contextmanager
 from typing import Iterable, Sequence
 
@@ -22,26 +23,26 @@ SANS = "system-ui, -apple-system, sans-serif"
 # =============================================================================
 def fmt_int(v) -> str:
     if v is None or pd.isna(v):
-        return "–"
+        return "-"
     return f"{int(round(float(v))):,}".replace(",", NBSP)
 
 
 def fmt_num(v, dec: int = 1) -> str:
     if v is None or pd.isna(v):
-        return "–"
+        return "-"
     s = f"{float(v):,.{dec}f}"          # "1,234.5" -> "1 234,5"
     return s.replace(",", "\x00").replace(".", ",").replace("\x00", NBSP)
 
 
 def fmt_pct(v, dec: int = 1, signed: bool = False) -> str:
     if v is None or pd.isna(v):
-        return "–"
+        return "-"
     sign = "+" if (signed and v > 0) else ""
     return f"{sign}{fmt_num(v * 100, dec)}{NBSP}%"
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:
-    """České skloňování podle počtu: 1 den · 2–4 dny · 5+ dní."""
+    """České skloňování podle počtu: 1 den · 2 až 4 dny · 5+ dní."""
     n = abs(int(n))
     if n == 1:
         return one
@@ -52,7 +53,7 @@ def plural(n: int, one: str, few: str, many: str) -> str:
 
 def fmt_date(v) -> str:
     if v is None or pd.isna(v):
-        return "–"
+        return "-"
     ts = pd.Timestamp(v)
     return f"{ts.day}. {ts.month}. {ts.year}"
 
@@ -70,7 +71,7 @@ def section(title: str, subtitle: str = "") -> None:
 
 
 def lede(text: str) -> None:
-    """Vyprávěcí odstavec — nese pointu sekce, ne popis grafu."""
+    """Vyprávěcí odstavec: nese pointu sekce, ne popis grafu."""
     st.markdown(f'<p class="lede">{text}</p>', unsafe_allow_html=True)
 
 
@@ -133,7 +134,11 @@ def kpi(
     higher_is_better: bool = True,
     delta_unit: str = "%",
 ) -> None:
-    """Jedna metrika: popisek, velké číslo a volitelná pilulka se změnou."""
+    """KPI bublina: tučný název, velké číslo, dole změna a krátká poznámka.
+
+    Všechno je na středu a patička drží dole, takže bubliny v jedné řadě
+    mají stejnou výšku a čísla leží v jedné linii.
+    """
     delta_html = ""
     if delta is not None and not pd.isna(delta):
         good = (delta >= 0) if higher_is_better else (delta <= 0)
@@ -145,16 +150,20 @@ def kpi(
         delta_html = f'<span class="k-delta {cls}">{arrow} {magnitude}{suffix}</span>'
     note_html = f'<span class="k-note">{note_text}</span>' if note_text else ""
     unit_html = f'<span class="k-unit">{html.escape(unit)}</span>' if unit else ""
+    foot = f'<div class="k-foot">{delta_html}{note_html}</div>' if (delta_html or note_html) else ""
+    # Dlouhý text místo čísla (výrobce, slovo) dostane menší písmo, ať se nezalomí.
+    plain = re.sub(r"<[^>]+>", "", str(value))
+    v_cls = "k-value k-text" if len(plain) > 9 and re.search(r"[^\d\s\u202f,.%+-]", plain) else "k-value"
+    style = f' style="--k-accent:{accent}"' if accent else ""
     st.markdown(
-        f'<div class="kpi"><span class="k-label">{html.escape(label)}</span>'
-        f'<span class="k-value">{value}{unit_html}</span>'
-        f"{delta_html}{note_html}</div>",
+        f'<div class="kpi"{style}><span class="k-label">{html.escape(label)}</span>'
+        f'<span class="{v_cls}">{value}{unit_html}</span>{foot}</div>',
         unsafe_allow_html=True,
     )
 
 
 def kpi_row(items: Sequence[dict]) -> None:
-    cols = st.columns(len(items), gap="small")
+    cols = st.columns(len(items), gap="medium")
     for col, item in zip(cols, items):
         with col:
             kpi(**item)

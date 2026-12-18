@@ -1,4 +1,4 @@
-"""Příběh 01 — Přehled: o čem report je a co z dat plyne na první pohled."""
+"""Příběh 01 (Přehled): o čem report je a co z dat plyne na první pohled."""
 from __future__ import annotations
 
 import numpy as np
@@ -27,13 +27,11 @@ as_of = pd.Timestamp(ds.gold["reserved_at"].max()).tz_localize(None)
 hero(
     "Registr značek na přání · otevřená data Ministerstva dopravy ČR",
     "Co si Češi píšou na auta",
-    "Od ledna 2016 si může řidič koupit vlastní text na registrační značku. "
-    "Za deset let jich vzniklo přes padesát tisíc — jména dětí, reklama na firmu, "
-    "hlášky na ostatní řidiče. Tenhle report je celá ta databáze: "
-    "kolik jich je, kde vznikají, na čem jezdí a co na nich stojí.",
+    "Od ledna 2016 si řidič může koupit vlastní text na registrační značku. "
+    "Za deset let jich vzniklo přes padesát tisíc: jména dětí, firmy i hlášky.",
     meta=[
         ("Značek v registru", fmt_int(len(ds.gold))),
-        ("Období", f"leden 2016 – {as_of:%-m}/{as_of.year}"),
+        ("Období", f"1/2016 až {as_of:%-m}/{as_of.year}"),
         ("Registračních míst", fmt_int(ds.gold['registry_name'].nunique())),
     ],
     badge=freshness_badge(as_of, (ds.meta or {}).get("source", "snapshot")),
@@ -54,8 +52,7 @@ if not st.session_state.get("_plate_param_read"):
 with st.container(border=True):
     st.markdown(
         '<div class="panel-h"><span class="panel-t">Je tvoje značka volná?</span>'
-        '<span class="panel-s">napiš text, aplikace ho zkontroluje podle pravidel '
-        "a porovná s celým registrem</span></div>",
+        '<span class="panel-s">napiš text a porovnáme ho s pravidly i registrem</span></div>',
         unsafe_allow_html=True,
     )
     c_in, c_out = st.columns([1, 1.25], gap="large")
@@ -65,8 +62,7 @@ with st.container(border=True):
                             help="Písmena kromě G, O, Q a W, číslice, 8 znaků (motocykl 7).")
         st.caption("Zkus třeba SVICK0VA, B0SS nebo vlastní jméno.")
         if tracking.enabled():
-            st.caption("Hledané texty počítáme anonymně, bez cookies a bez údajů o tobě, "
-                       "abychom věděli, co lidi na značkách zajímá.")
+            st.caption("Hledané texty počítáme anonymně a bez cookies.")
     with c_out:
         cand = plates.normalize(raw)
         if cand:
@@ -102,8 +98,7 @@ if scope.is_filtered:
 # =============================================================================
 # 1 · Poptávka
 # =============================================================================
-section("Poptávka roste každý rok",
-        "měsíční počet nových rezervací od spuštění registru")
+section("Poptávka roste každý rok", "počet nových rezervací od roku 2016")
 
 res_cur, res_prev = mx.window_counts(g["reserved_at"], as_of, 12)
 active = int(g["is_currently_active"].sum())
@@ -118,14 +113,14 @@ cagr = (n_last / n_first) ** (1 / max(last_y - first_y, 1)) - 1 if n_first else 
 cols = st.columns(4, gap="large")
 for col, k in zip(cols, [
     dict(label="Značek v registru", value=fmt_int(len(g)),
-         note_text=f"od ledna 2016 do {as_of:%-d. %-m. %Y}"),
-    dict(label="Nových rezervací za posledních 12 měsíců", value=fmt_int(res_cur),
+         note_text=f"od 1/2016 do {as_of:%-d. %-m. %Y}"),
+    dict(label="Rezervace za 12 měsíců", value=fmt_int(res_cur),
          delta=mx.growth(res_cur, res_prev), delta_label="r/r",
          note_text=f"o rok dříve {fmt_int(res_prev)}"),
     dict(label="Aktivních na vozidle", value=fmt_pct(active / max(len(g), 1)),
          note_text=f"{fmt_int(active)} značek právě jezdí"),
     dict(label="Medián čekání na vydání", value=fmt_num(med_wait, 0), unit="dní",
-         note_text=f"{fmt_pct(conv)} rezervací skončí vydáním"),
+         note_text=f"vydáno {fmt_pct(conv)} rezervací"),
 ]):
     with col:
         kpi(**k)
@@ -133,23 +128,19 @@ for col, k in zip(cols, [
 spacer(18)
 ts = ts_counts(g, "reserved_at", "M")
 ts = ts[ts["period"] < as_of.to_period("M").to_timestamp()]
-with panel("Nové rezervace po měsících",
-           "tečkovaně klouzavý průměr za 12 měsíců · poslední neúplný měsíc vynechán"):
+with panel("Nové rezervace po měsících", "tečkovaně 12měsíční průměr, bez neúplného měsíce"):
     show(ch.line_ts(ts, "period", "n", color=SERIES[0], rolling=12,
                     y_title="rezervací za měsíc", height=330))
 
 lede(
-    f"Mezi roky <b>{first_y}</b> a <b>{last_y}</b> vzrostl počet nových rezervací "
-    f"z {fmt_int(n_first)} na {fmt_int(n_last)} ročně — složený roční růst "
-    f"<b>{fmt_pct(cagr)}</b>. Ani jeden rok nepřinesl pokles a poslední tři roky "
-    "byly zatím nejsilnější. Značka na přání není módní vlna, která by odezněla."
+    f"Od roku {first_y} do {last_y} rostly nové rezervace v průměru o <b>{fmt_pct(cagr)}</b> "
+    "ročně a ani jednou neklesly. Nejde o módní vlnu, která by odezněla."
 )
 
 # =============================================================================
 # 2 · Kolik jich reálně jezdí
 # =============================================================================
-section("Ne každá rezervace skončí na autě",
-        "cesta značky od rezervace přes přidělení k vozidlu až po vydání")
+section("Ne každá rezervace skončí na autě", "od rezervace přes přidělení až po vydání")
 
 c1, c2 = st.columns([1, 1.25], gap="large")
 with c1:
@@ -158,27 +149,20 @@ with c1:
         show(ch.funnel(fc["stage"].tolist(), fc["n"].tolist(), height=300))
 with c2:
     fleet = ds.fleet[ds.fleet["ym"] <= as_of.to_period("M").to_timestamp()]
-    with panel("Kolik značek je právě na silnici",
-               "stav ke konci měsíce: +1 při vydání, −1 při ukončení"):
+    with panel("Kolik značek je právě na silnici", "stav ke konci měsíce: vydané minus ukončené"):
         show(ch.line_ts(fleet, "ym", "active_fleet", color=SERIES[2],
                         y_title="aktivních značek", height=300, rolling=None))
 
 drop = 1 - fc.loc[fc["stage"] == "Vydání na vozidlo", "n"].iat[0] / len(e)
-term = mx.termination_summary(e)
 lede(
-    f"Zhruba <b>{fmt_pct(drop, 0)}</b> rezervací nikdy nedojde na vozidlo — "
-    "buď propadnou, nebo si je majitel rozmyslí a značka se vrátí do fondu. "
-    f"A z vydaných epizod už <b>{fmt_pct(term['share'], 0)}</b> na vozidle skončilo, "
-    "většinou při výměně vozu; to už není krok trychtýře, proto stojí mimo něj. "
-    "Křivka vpravo proto neroste tak strmě jako počet rezervací: ukazuje skutečný "
-    "stav parku, ne kumulovanou poptávku."
+    f"Zhruba <b>{fmt_pct(drop, 0)}</b> rezervací nikdy nedojde na vozidlo. "
+    "Křivka vpravo navíc odečítá ukončené značky, proto roste pomaleji než poptávka."
 )
 
 # =============================================================================
 # 3 · Tři věci, které z dat vyplynou
 # =============================================================================
-section("Tři věci, které v datech nejdou přehlédnout",
-        "detailní rozbor každé z nich je na listech v sekci Detailní analýza")
+section("Tři věci, které nejdou přehlédnout", "rozbor najdeš v sekci Detailní analýza")
 
 zero_share = float(g["uses_banned_subst"].mean())
 top_reg = g["registry_name"].value_counts()
@@ -187,19 +171,15 @@ moto_share = float((g["vehicle_type"] == "Motocykl").mean())
 
 c1, c2, c3 = st.columns(3, gap="large")
 FACTS = [
-    (c1, "Nula je nejčastější znak registru",
+    (c1, "Nula je nejčastější znak",
      f"{fmt_pct(zero_share)} značek",
-     "Písmena G, O, Q a W se na značku použít nesmí. Kdo chce napsat BOSS nebo "
-     "MOTOR, musí sáhnout po nule — a tak je nula častější než kterékoli písmeno."),
-    (c2, "Dva úřady vydají skoro pětinu značek",
+     "Písmena G, O, Q a W jsou zakázaná, a tak se BOSS píše B0SS."),
+    (c2, "Dva úřady, skoro pětina značek",
      fmt_pct(prague_area),
-     f"Praha a Černošice z {fmt_int(top_reg.shape[0])} registračních míst. "
-     "Registr se přitom nevybírá podle bydliště, takže část poptávky odchází "
-     "za rychlejším pracovištěm."),
+     f"Praha a Černošice z {fmt_int(top_reg.shape[0])} míst. Úřad si řidič vybírá sám."),
     (c3, "Každá jedenáctá jede na motorce",
      fmt_pct(moto_share),
-     "Motocyklová tabulka má o znak méně než automobilová — sedm místo osmi. "
-     "V datech to vypadá jako anomálie, ve skutečnosti je to druhý platný formát."),
+     "Motocyklová značka má sedm znaků místo osmi."),
 ]
 for col, title, value, text in FACTS:
     with col:
@@ -226,6 +206,4 @@ for theme in ["Ego a status", "Rychlost a tuning", "Humor a provokace",
         picks.append((row["plate_id"], theme.lower()))
 if picks:
     plate_gallery([p for p, _ in picks], [c for _, c in picks], width=200)
-st.caption(
-    "Kompletní galerie kuriozit, souboje slov a sbírky značek jsou na listu **Síň slávy**."
-)
+st.caption("Další kuriozity jsou na listu **Síň slávy**.")

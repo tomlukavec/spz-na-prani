@@ -12,13 +12,13 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from .config import BANNED_LETTERS  # noqa: F401 — re-export pro listy
+from .config import BANNED_LETTERS  # noqa: F401  (re-export pro listy)
 
 # =============================================================================
 # 1. Dekódování značky
 # =============================================================================
 # Značka na přání smí obsahovat jen číslice a písmena bez G, O, Q, W
-# (omezení plyne z vyhlášky o registraci vozidel; v datech je ověřitelné —
+# (omezení plyne z vyhlášky o registraci vozidel; v datech je ověřitelné,
 # tato čtyři písmena se v registru nevyskytují ani jednou).
 # Číslice proto často zastupují chybějící písmena i další vizuálně podobné znaky.
 LEET_STRICT = {"0": "O", "6": "G"}                     # nahrazují ZAKÁZANÁ písmena
@@ -144,7 +144,7 @@ THEMES: dict[str, list[str]] = {
 }
 
 # Sada slov → téma (pro rychlé vyhledání).
-# Slova kratší než 4 znaky se ignorují — na 7–8 znakové značce by generovala
+# Slova kratší než 4 znaky se ignorují: na 7-8 znakové značce by generovala
 # příliš mnoho náhodných shod uvnitř delších řetězců.
 MIN_WORD_LEN = 4
 WORD_TO_THEME: dict[str, str] = {}
@@ -248,7 +248,7 @@ def split_words(value) -> list[str]:
     """Rozdělí uložený seznam slov zpátky na položky.
 
     Slova se v rámci drží jako řetězec oddělený svislítkem, ne jako Python
-    seznam — u 54 tisíc řádků je to rozdíl několika megabajtů v paměti
+    seznam, u 54 tisíc řádků je to rozdíl několika megabajtů v paměti
     a serializované cache.
     """
     if not value or not isinstance(value, str):

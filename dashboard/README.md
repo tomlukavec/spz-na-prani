@@ -1,4 +1,4 @@
-# Dashboard — SPZ na přání
+# Dashboard: SPZ na přání
 
 Streamlit aplikace nad třívrstvým modelem v BigQuery (`spz_00` → `spz_10` → `spz_20`).
 Jedenáct listů ve třech úrovních: příběh, detailní analýza a datová vrstva.
@@ -17,9 +17,9 @@ Aplikace poběží na `http://localhost:8501`.
 
 Dashboard hledá přihlašovací údaje v tomto pořadí:
 
-1. `st.secrets["gcp_service_account"]` — pro nasazení na Streamlit Community Cloud
-2. `GOOGLE_APPLICATION_CREDENTIALS` — cesta k servisnímu klíči
-3. `keys/bigquery_key.json` — lokální klíč v repozitáři
+1. `st.secrets["gcp_service_account"]`: pro nasazení na Streamlit Community Cloud
+2. `GOOGLE_APPLICATION_CREDENTIALS`: cesta k servisnímu klíči
+3. `keys/bigquery_key.json`: lokální klíč v repozitáři
 4. Application Default Credentials (`gcloud auth application-default login`)
 
 Po prvním načtení se všechny tři vrstvy uloží do `dashboard/.cache/*.parquet`
@@ -48,7 +48,7 @@ dashboard/
 ├── smoke_test.py          headless test všech listů
 └── .cache/                parquet snímek vrstev (negitovaný)
 
-`.streamlit/config.toml` je v **kořeni repozitáře** — Streamlit ho hledá relativně
+`.streamlit/config.toml` je v **kořeni repozitáře**: Streamlit ho hledá relativně
 k adresáři, ze kterého se spouští (`streamlit run dashboard/app.py`).
 ```
 
@@ -88,13 +88,13 @@ na čem to celé stojí.
 
 Postranní panel filtruje všechny listy najednou; volby přežijí přechod mezi listy.
 
-- **Rok** se dá vztáhnout buď k rezervaci, nebo k **vydání na vozidlo** —
+- **Rok** se dá vztáhnout buď k rezervaci, nebo k **vydání na vozidlo**,
   druhá volba pracuje jen s aktuálně přiřazenými značkami.
-- **Území** — oblast (8 historických krajů) a konkrétní registrační místo
+- **Území**: oblast (8 historických krajů) a konkrétní registrační místo
   (všech 207, s vyhledáváním; nabídka se zúží podle vybrané oblasti).
-- **Vozidlo** — značka vozidla (všech 1 085), model (nabídka se zúží podle
+- **Vozidlo**: značka vozidla (všech 1 085), model (nabídka se zúží podle
   vybraných značek) a typ vozidla.
-- **Značka na přání** — stav, hlavní téma a formát tabulky.
+- **Značka na přání**: stav, hlavní téma a formát tabulky.
 
 ## Vzhled
 
@@ -102,7 +102,7 @@ Aplikace má světlý i tmavý režim. Bez zásahu se řídí nastavením opera�
 systému; přepínač **Auto / Světlý / Tmavý** je nahoře v postranním panelu.
 Volba se ukládá do URL a do `localStorage` prohlížeče, takže přežije i restart.
 
-Každý režim má vlastní, samostatně validovanou sadu odstínů — nejde
+Každý režim má vlastní, samostatně validovanou sadu odstínů, nejde
 o mechanické převrácení barev:
 
 - Vizuální jazyk vychází z šablony *Seattle Weather*: velký titulek, metriky
@@ -121,15 +121,15 @@ o mechanické převrácení barev:
 
 Nad Gold tabulkou (14 sloupců) dashboard dopočítává dalších ~60 atributů:
 
-- **Geografie** — `oblast` z prefixu kódu registračního místa (31–39, 90).
-  Kód dodnes kopíruje krajské uspořádání z let 1960–2000, jde tedy o přesné
+- **Geografie**: `oblast` z prefixu kódu registračního místa (31-39, 90).
+  Kód dodnes kopíruje krajské uspořádání z let 1960-2000, jde tedy o přesné
   odvození, ne o odhad.
-- **Morfologie značky** — podíl číslic, počet různých znaků, nejdelší opakování,
+- **Morfologie značky**: podíl číslic, počet různých znaků, nejdelší opakování,
   palindromy, číselné řady, datum-like vzory.
-- **Dekódování** — `decoded_strict` (0→O, 6→G, tedy náhrady za *zakázaná*
+- **Dekódování**: `decoded_strict` (0→O, 6→G, tedy náhrady za *zakázaná*
   písmena) a `decoded_loose` (všechny vizuálně podobné číslice).
-- **Tématický slovník** — 470+ klíčových slov ve 14 kategoriích, multi-label.
-- **Typologie vozidel** — osobní / motocykl / nákladní / obytný podle výrobce.
+- **Tématický slovník**: 470+ klíčových slov ve 14 kategoriích, multi-label.
+- **Typologie vozidel**: osobní / motocykl / nákladní / obytný podle výrobce.
 
 ## Test
 
@@ -145,12 +145,12 @@ Dva „nálezy“ se ukázaly jako nepochopení zdroje, nikoli jako chyby:
 
 | Nález | Ověření |
 |---|---|
-| 8 535 značek nemá 8 znaků | **Záměr.** 99 % motocyklů má sedmiznakovou tabulku a 99,9 % ostatních vozidel osmiznakovou — jde o druhý povolený formát. |
-| 11 867 „uložení na RM bez ukončení“ | **Záměr.** U 97,6 % epizod se pole rovná datu rezervace následující epizody a jen 8 z 54 tisíc aktuálních záznamů ho má vyplněné — funguje jako `valid_to` řádku, ne jako depozit. |
+| 8 535 značek nemá 8 znaků | **Záměr.** 99 % motocyklů má sedmiznakovou tabulku a 99,9 % ostatních vozidel osmiznakovou, jde o druhý povolený formát. |
+| 11 867 „uložení na RM bez ukončení“ | **Záměr.** U 97,6 % epizod se pole rovná datu rezervace následující epizody a jen 8 z 54 tisíc aktuálních záznamů ho má vyplněné, funguje jako `valid_to` řádku, ne jako depozit. |
 | 501 „ukončeno dříve než vydáno“ | **Artefakt granularity.** `datum_ukonceni` má ve 100 % případů čas 00:00:00. Po přepočtu na kalendářní dny zbývá 124 případů. |
 | 2 503 duplicitních epizod | **Denormalizace zdroje.** Řádek je veden na každé vozidlo, ale časy rezervace a vydání se do nich kopírují z posledního stavu. Jen 132 řádků je zcela identických. |
 | 4 značky s vydáním před rezervací | **Chování zdroje.** `datum_rezervace` se přepisuje okamžikem, kdy se značka vrací do fondu. |
-| 3 řádky | **Skutečné chyby zdroje** — jedna pětiznaková značka a dvě ukončení s datem před vznikem registru (1993, 2015). |
+| 3 řádky | **Skutečné chyby zdroje**: jedna pětiznaková značka a dvě ukončení s datem před vznikem registru (1993, 2015). |
 
 Důkazy ke každému závěru jsou přímo na listu *Datový model a kvalita*.
 
@@ -158,9 +158,9 @@ Důkazy ke každému závěru jsou přímo na listu *Datový model a kvalita*.
 
 - Časová razítka jsou ve zdroji v místním čase; dashboard je záměrně
   **nepřevádí do UTC**, aby analýza hodin a dnů odpovídala realitě úřadu.
-- Všechny doby se počítají v **kalendářních dnech**, stejně jako v dbt —
+- Všechny doby se počítají v **kalendářních dnech**, stejně jako v dbt,
   rozdíl časových razítek by u polí s různou granularitou dával záporné hodnoty.
-- Doba čekání se dále čistí na interval 0–730 dní; mimo něj leží méně než 0,1 %
+- Doba čekání se dále čistí na interval 0-730 dní; mimo něj leží méně než 0,1 %
   záznamů.
 - Křivka aktivního parku se počítá z událostního logu Staging vrstvy
   (+1 při vydání, −1 při ukončení), nikoli jako kumulace rezervací.

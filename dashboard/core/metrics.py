@@ -7,7 +7,7 @@ import pandas as pd
 # =============================================================================
 # Trychtýř životního cyklu
 # =============================================================================
-# Depozit ("uložení na RM") není dalším krokem trychtýře — značka do něj může
+# Depozit ("uložení na RM") není dalším krokem trychtýře: značka do něj může
 # spadnout i bez zaevidovaného ukončení, proto se sleduje zvlášť.
 # Ukončení na vozidle také není krok k cíli, ale konec epizody (typicky výměna
 # vozu), proto stojí mimo trychtýř a počítá ho termination_summary().
@@ -89,7 +89,7 @@ def cohort_survival(gold: pd.DataFrame, max_years: int = 10) -> pd.DataFrame:
 
 
 def survival_curve(episodes: pd.DataFrame, horizon_days: int = 3650) -> pd.DataFrame:
-    """Kaplanův–Meierův odhad doby, po kterou značka zůstane na jednom vozidle."""
+    """Kaplanův-Meierův odhad doby, po kterou značka zůstane na jednom vozidle."""
     d = episodes.dropna(subset=["issued_at"]).copy()
     as_of = pd.Timestamp(d["issued_at"].max()).normalize()
     dur = np.where(
@@ -183,7 +183,7 @@ def lift_matrix(df: pd.DataFrame, row: str, col: str, min_row: int = 30,
 
     Hodnota 1,0 znamená, že se kategorie vyskytují nezávisle; nad 1 jsou
     kombinace častější, než by odpovídalo součinu okrajových podílů.
-    `min_cell` vyprázdní buňky s příliš málo pozorováními — u nich by index
+    `min_cell` vyprázdní buňky s příliš málo pozorováními, u nich by index
     byl jen šum a v heatmapě by přebil skutečné vzorce.
     """
     ct = pd.crosstab(df[row], df[col])
@@ -205,7 +205,7 @@ def cell_counts(df: pd.DataFrame, row: str, col: str) -> pd.DataFrame:
 # Přechody značky mezi vozidly
 # =============================================================================
 def brand_transitions(episodes: pd.DataFrame, top_brands: int = 8) -> pd.DataFrame:
-    """Značka RZ se přenáší z jednoho vozu na druhý — kam nejčastěji putuje?"""
+    """Značka RZ se přenáší z jednoho vozu na druhý, kam nejčastěji putuje?"""
     d = episodes.dropna(subset=["vehicle_brand"]).sort_values(["plate_id", "reserved_at"])
     d = d[["plate_id", "vehicle_brand", "reserved_at"]]
     d["next_brand"] = d.groupby("plate_id")["vehicle_brand"].shift(-1)
@@ -258,52 +258,40 @@ def anomaly_report(gold: pd.DataFrame, episodes: pd.DataFrame) -> pd.DataFrame:
     moto7 = int(((g["plate_len"] == 7) & (g["vehicle_type"] == "Motocykl")).sum())
     n7 = int((g["plate_len"] == 7).sum())
     add("Značka nemá 8 znaků", n7 + int((~g["plate_len"].isin([7, 8])).sum()), ng,
-        "Záměr — druhý povolený formát", "ok",
-        f"Ze {n7} sedmiznakových značek jich {moto7} sedí na motocyklu. "
-        "Napříč vozidly se známým typem má 99 % motocyklů 7 znaků a 99,9 % "
-        "ostatních vozidel 8 — jde o menší motocyklovou tabulku, ne o anomálii.",
-        "Formát je v dashboardu samostatná dimenze, ne příznak chyby. "
-        "Sloupec `is_custom_format` v Gold vrstvě ve skutečnosti odlišuje "
-        "automobil od motocyklu.")
+        "Záměr: druhý povolený formát", "ok",
+        f"Ze {n7} sedmiznakových značek jich {moto7} sedí na motocyklu: "
+        "menší motocyklová tabulka, ne anomálie.",
+        "Formát je samostatná dimenze, ne příznak chyby.")
 
     n_len_odd = int((~g["plate_len"].isin([7, 8])).sum())
     add("Značka mimo oba formáty", n_len_odd, ng,
         "Chyba zdroje", "critical",
-        "Jediný záznam „PB250“ s pěti znaky — neodpovídá žádnému platnému formátu.",
-        "Ponecháno v datech, ve filtru formátu vedeno jako anomálie.")
+        "Jediný záznam „PB250“ s pěti znaky.",
+        "Ponecháno, ve filtru formátu jako anomálie.")
 
     n_neg = int((g["wait_days"] < 0).sum())
     add("Vydání předchází rezervaci", n_neg, ng,
-        "Chování zdroje — pole se přepisuje", "warning",
-        "U všech případů je `datum_rezervace` rovné datu ukončení, zatímco "
-        "přidělení a vydání pocházejí z původní epizody. Zdroj tedy hodnotu "
-        "rezervace přepisuje okamžikem, kdy se značka vrací do fondu.",
-        "Vyloučeno z výpočtu mediánů (`wait_days_clean`), řádek zůstává.")
+        "Chování zdroje: pole se přepisuje", "warning",
+        "Zdroj přepíše datum rezervace okamžikem, kdy se značka vrací do fondu.",
+        "Vyloučeno z mediánů, řádek zůstává.")
 
     n_long = int((g["wait_days"] > 730).sum())
     add("Čekání na vydání nad 2 roky", n_long, ng,
-        "Nelze ověřit — plausibilní", "warning",
-        "Kontrola historie ukazuje značky rezervované v roce 2016 a přidělené "
-        "na vůz až po letech. Buď šlo o dlouhodobě drženou rezervaci, nebo "
-        "o tentýž přepis data jako výše. Ze samotných dat nelze rozhodnout.",
-        "Vyloučeno z mediánů, ponecháno v žebříčcích a v Průzkumníku.")
+        "Nelze ověřit: plausibilní", "warning",
+        "Dlouho držená rezervace, nebo přepis data jako výše; z dat nelze rozhodnout.",
+        "Vyloučeno z mediánů, jinde ponecháno.")
 
     n_hold = int((e["holding_days"] < 0).sum())
     add("Ukončení dříve než vydání", n_hold, ne,
         "Z větší části artefakt granularity", "warning",
-        "Pole `datum_ukonceni` má ve 100 % případů čas 00:00:00 — zdroj u něj "
-        "eviduje jen datum. Při rozdílu časových razítek vycházelo 501 epizod "
-        f"záporně; po přepočtu na kalendářní dny jich zbývá {n_hold}.",
-        "Dashboard počítá všechny doby v kalendářních dnech, stejně jako dbt.")
+        f"Ukončení nese jen datum bez času; v kalendářních dnech zbývá {n_hold} epizod.",
+        "Doby se počítají v kalendářních dnech, jako v dbt.")
 
     dep = int((e["stored_at"].notna() & e["terminated_at"].isna()).sum())
     add("Uložení na RM bez ukončení", dep, ne,
-        "Záměr — jde o konec platnosti záznamu", "ok",
-        "U 97,6 % epizod se `datum_ulozeni_na_rm` přesně rovná datu rezervace "
-        "následující epizody a jen 8 z 54 tisíc aktuálních záznamů ho má "
-        "vyplněné. Pole tedy funguje jako `valid_to` řádku, ne jako fyzický depozit.",
-        "Dashboard měří pauzu mezi vozy jako rozdíl ukončení a příštího vydání "
-        "(`gap_days`), nikoli přes toto pole.")
+        "Záměr: jde o konec platnosti záznamu", "ok",
+        "U 97,6 % epizod se rovná rezervaci další epizody: jde o `valid_to` řádku.",
+        "Pauza mezi vozy se měří přes `gap_days`, ne přes toto pole.")
 
     from .data import STAGING_COLUMNS
 
@@ -312,36 +300,26 @@ def anomaly_report(gold: pd.DataFrame, episodes: pd.DataFrame) -> pd.DataFrame:
     dup_key = int(e.duplicated(subset=["plate_id", "reserved_at", "issued_at"]).sum())
     add("Epizody se shodným klíčem", dup_key, ne,
         "Denormalizace zdroje", "warning",
-        f"Z toho {dup_full} řádků je zcela identických. Zbytek sdílí rezervaci "
-        "i vydání, ale liší se vozidlem nebo datem ukončení — zdroj vede řádek "
-        "na každé vozidlo a časy rezervace a vydání do nich kopíruje z posledního stavu.",
-        "Analýzy nad životním cyklem to zohledňují; Gold vrstva díky "
-        "deduplikaci na poslední stav zasažená není.")
+        f"{dup_full} řádků je identických, zbytek se liší vozidlem nebo ukončením.",
+        "Gold vrstva drží poslední stav, zasažená není.")
 
     n_noassign = int((e["issued_at"].notna() & e["assigned_at"].isna()).sum())
     add("Vydáno bez přidělení k VIN", n_noassign, ne,
         "Skutečná nekonzistence", "warning",
-        "Ojedinělé případy vynechaného mezikroku v evidenci úřadu; "
-        "vydání i vozidlo jsou přitom vyplněné.",
-        "Trychtýř tyto epizody započítá do kroku „Vydání“, do kroku "
-        "„Přidělení“ nikoli — konverze mezi kroky proto může mírně přesáhnout 100 %.")
+        "Úřad vynechal mezikrok, vydání i vozidlo jsou vyplněné.",
+        "Konverze mezi kroky trychtýře může mírně přesáhnout 100 %.")
 
     n_noreg = int((g["registry_name"] == "Neuvedeno").sum())
     add("Chybí registrační místo", n_noreg, ng,
         "Neúplnost zdroje", "warning",
-        f"Ve Staging vrstvě jde o {int(e['registry_name'].isna().sum())} řádků, "
-        "z nich více než polovina pochází z roku 2016, tedy z náběhu registru. "
-        "Ostatní pole (vozidlo, data) jsou přitom vyplněná.",
-        "Vedeno jako samostatná kategorie „Neuvedeno“, z geografických "
-        "žebříčků vyřazeno.")
+        f"Ve Staging vrstvě {int(e['registry_name'].isna().sum())} řádků, většinou z náběhu registru v roce 2016.",
+        "Kategorie „Neuvedeno“, mimo geografické žebříčky.")
 
     n_pre = int((e["terminated_at"] < pd.Timestamp("2016-01-01")).sum())
     add("Ukončení před vznikem registru", n_pre, ne,
         "Chyba zdroje", "critical",
-        "Dva záznamy s datem ukončení v letech 1993 a 2015, přestože značka "
-        "byla vydána až v roce 2017, resp. 2018. Jednoznačný překlep v datu.",
-        "Křivka aktivního parku události ořezává na leden 2016, jinak by "
-        "graf začínal prázdnou dekádou.")
+        "Ukončení v letech 1993 a 2015 u značek vydaných 2017 a 2018: překlep.",
+        "Křivka aktivního parku začíná lednem 2016.")
 
     return pd.DataFrame(rows)
 

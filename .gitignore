@@ -26,5 +26,5 @@ __pycache__/
 # --- OS --------------------------------------------------------------------
 .DS_Store
 
-# Parquet snímek v dashboard/.cache/ se commituje ZÁMĚRNĚ — díky němu
+# Parquet snímek v dashboard/.cache/ se commituje ZÁMĚRNĚ: díky němu
 # aplikace běží i bez přístupu do BigQuery.

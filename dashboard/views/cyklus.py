@@ -1,4 +1,4 @@
-"""List 6 — Životní cyklus: od rezervace přes vozidla až do depozitu."""
+"""List 6: Životní cyklus, od rezervace přes vozidla až do depozitu."""
 from __future__ import annotations
 
 import pandas as pd
@@ -20,9 +20,8 @@ e = scope.episodes.copy()
 page_header(
     "Detailní analýza · Životní cyklus",
     "Životní cyklus značky",
-    "Značka na přání přežije vozidlo, na kterém začala. Staging vrstva drží celou historii: "
-    "jedna značka může projít pěti auty za deset let, mezitím čekat v depozitu registru "
-    "a znovu se vynořit na jiném voze. Tato stránka sleduje celý ten oběh.",
+    "Značka na přání často přežije auto, na kterém začala: její cesta od rezervace "
+    "přes další vozy až do depozitu.",
     scope,
 )
 
@@ -37,26 +36,27 @@ multi = per_plate[per_plate["epizod"] > 1]
 # =============================================================================
 # KPI
 # =============================================================================
-cols = st.columns(6, gap="small")
-for col, k in zip(cols, [
+KPIS = [
     dict(label="Epizod ve Staging vrstvě", value=fmt_int(len(e)),
-         note_text=f"nad {fmt_int(len(per_plate))} unikátními značkami"),
+         note_text=f"{fmt_int(len(per_plate))} unikátních značek", accent=SERIES[0]),
     dict(label="Značek s více epizodami", value=fmt_pct(len(multi) / max(len(per_plate), 1)),
-         note_text=f"{fmt_int(len(multi))} značek prošlo více vozidly", accent=SERIES[1]),
+         note_text=f"{fmt_int(len(multi))} značek na více vozech", accent=SERIES[1]),
     dict(label="Medián čekání na vydání",
          value=fmt_num(e["wait_days"].where(e["wait_days"].between(0, 730)).median(), 0),
-         unit="dní", accent=SERIES[0]),
-    dict(label="Medián života na jednom voze",
+         unit="dní", note_text="od rezervace k vydání", accent=SERIES[0]),
+    dict(label="Medián držení na voze",
          value=fmt_num(e["holding_days_clean"].median() / 365.25, 1), unit="roku",
          note_text="jen ukončené epizody", accent=SERIES[2]),
     dict(label="Aktuálně v depozitu",
          value=fmt_int((e["stored_at"].notna() & e["terminated_at"].isna()).sum()),
-         note_text="uloženo na registru bez zápisu ukončení", accent=SERIES[3]),
+         note_text="uloženo bez zápisu ukončení", accent=SERIES[3]),
     dict(label="Rekord v počtu vozidel", value=fmt_int(per_plate["epizod"].max()),
          note_text="epizod na jedné značce", accent=SERIES[4]),
-]):
-    with col:
-        kpi(**k)
+]
+for row in (KPIS[:3], KPIS[3:]):
+    for col, k in zip(st.columns(3, gap="small"), row):
+        with col:
+            kpi(**k)
 
 # =============================================================================
 # 01 Trychtýř
@@ -71,7 +71,7 @@ with c2:
     st.markdown("**Konverze mezi kroky**")
     rows = []
     for i, r in fc.iterrows():
-        conv = "–" if pd.isna(r["step_conv"]) else fmt_pct(r["step_conv"])
+        conv = "-" if pd.isna(r["step_conv"]) else fmt_pct(r["step_conv"])
         rows.append(
             f"<tr><td class='name'>{r['stage']}</td>"
             f"<td class='num'>{fmt_int(r['n'])}</td>"
@@ -89,54 +89,51 @@ with c2:
     spacer(10)
     term = mx.termination_summary(e)
     note(
-        f"Ukončení stojí mimo trychtýř: není to krok k cíli, ale konec epizody. "
-        f"Z {fmt_int(term['issued'])} vydaných epizod už {fmt_int(term['ended'])} "
-        f"({fmt_pct(term['share'])}) na vozidle skončilo, typicky při výměně vozu."
+        f"Ukončení není krok trychtýře, ale konec epizody: skončilo už "
+        f"<b>{fmt_pct(term['share'])}</b> vydaných epizod, typicky při výměně vozu."
     )
     stored_open = int((e["stored_at"].notna() & e["terminated_at"].isna()).sum())
     note(
-        f"Depozit stojí mimo trychtýř: {fmt_int(int(e['stored_at'].notna().sum()))} epizod má "
-        f"datum uložení na registru, z toho {fmt_int(stored_open)} bez zaevidovaného ukončení. "
-        "Značka může být fyzicky odložena dřív, než úřad uzavře záznam na vozidle."
+        f"Depozit také stojí mimo trychtýř: <b>{fmt_int(stored_open)}</b> epizod je "
+        "uloženo na registru bez zapsaného ukončení."
     )
 
 # =============================================================================
 # 02 Doba čekání
 # =============================================================================
-section("Jak dlouho se čeká na vydání", "rozdíl mezi rezervací a fyzickým vydáním")
+section("Jak dlouho se čeká na vydání", "od rezervace po fyzické vydání")
 
 w = e["wait_days"].where(e["wait_days"] >= 0)
 w90 = w.where(w <= 90)
 over90 = float((w > 90).mean()) if w.notna().any() else float("nan")
 c1, c2 = st.columns([1.25, 1], gap="medium")
 with c1:
-    show(ch.histogram(w90, title="Rozložení doby čekání (0–90 dní)", nbins=45,
+    show(ch.histogram(w90, title="Doba čekání (0-90 dní)", nbins=45,
                       color=SERIES[0], height=340, x_title="dní od rezervace k vydání"))
     st.caption(
-        f"Graf zobrazuje prvních 90 dní, do kterých spadá "
-        f"{fmt_pct(1 - over90)} všech epizod. Zbylých {fmt_pct(over90)} má delší chvost "
-        "až do několika let a rozložení by opticky zploštilo."
+        f"Do 90 dní spadá {fmt_pct(1 - over90)} epizod, zbytek má chvost "
+        "až několik let."
     )
 with c2:
     by_year = e.dropna(subset=["res_year"]).copy()
     by_year["w"] = by_year["wait_days"].where(by_year["wait_days"].between(0, 120))
     by_year = by_year.dropna(subset=["w"])
     by_year["rok"] = by_year["res_year"].astype(int).astype(str)
-    show(ch.box_by(by_year, "rok", "w", title="Doba čekání podle ročníku (0–120 dní)",
+    show(ch.box_by(by_year, "rok", "w", title="Čekání podle ročníku (0-120 dní)",
                    height=340, color=SERIES[0], y_title="dní"))
 
 q = w.quantile([0.25, 0.5, 0.75, 0.9, 0.99]).round(0)
 st.caption(
-    "Kvantily doby čekání: "
-    + " · ".join(f"**{int(k * 100)}. percentil** {int(v)} dní" for k, v in q.items())
-    + f". Tentýž den je vyřízeno {fmt_pct((w == 0).mean())} epizod."
+    f"Čtvrtina epizod je vydána do **{int(q.loc[0.25])}** dní, polovina do "
+    f"**{int(q.loc[0.5])}**, 90 % do **{int(q.loc[0.9])}** a 99 % do "
+    f"**{int(q.loc[0.99])}** dní. Týž den je vyřízeno {fmt_pct((w == 0).mean())} epizod."
 )
 
 # =============================================================================
 # 03 Přežití
 # =============================================================================
 section("Jak dlouho značka vydrží na jednom voze",
-        "Kaplanův–Meierův odhad · běžící epizody vstupují jako cenzorované")
+        "Kaplanův-Meierův odhad, běžící epizody jsou cenzorované")
 
 sv = mx.survival_curve(e)
 sv = sv[sv["days"] <= 3650]
@@ -154,7 +151,7 @@ if len(sv) > 2:
     c1, c2 = st.columns([1.4, 1], gap="medium")
     with c1:
         show(ch.step_curve(sv, "days", "survival", height=380, color=SERIES[2],
-                           title="Podíl epizod, které v daný den ještě trvají",
+                           title="Podíl epizod, které ještě trvají",
                            x_title="dní od vydání značky", y_title="podíl trvajících",
                            reference=marks))
     with c2:
@@ -164,17 +161,15 @@ if len(sv) > 2:
         show(ch.bar_v(reuse, "epizod", "n", title="Kolik vozidel jedna značka vystřídá",
                       y_title="značek", height=380, color=SERIES[6], show_values=True))
     note(
-        f"Polovina značek zůstane na jednom vozidle přibližně "
-        f"<b>{med_days / 365.25:.1f} roku</b>. To odpovídá běžné době držení auta v ČR — "
-        "značka se tedy nemění proto, že by se omrzela, ale protože se mění vůz. "
-        f"A při té příležitosti si ji {fmt_pct(len(multi) / max(len(per_plate), 1))} majitelů "
-        "přenese na nový."
+        f"Polovina značek zůstane na jednom voze zhruba "
+        f"<b>{med_days / 365.25:.1f} roku</b>, tedy běžnou dobu držení auta. "
+        "Značka se nemění proto, že by se omrzela, ale proto, že se mění vůz."
     )
 
 # =============================================================================
 # 04 Kam značka putuje
 # =============================================================================
-section("Kam se značka stěhuje", "přechod mezi značkami vozidel u opakovaně použitých RZ")
+section("Kam se značka stěhuje", "přechody mezi značkami aut u opakovaně použitých RZ")
 
 tr = mx.brand_transitions(e, top_brands=7)
 if len(tr):
@@ -183,7 +178,7 @@ if len(tr):
     labels = [f"{n} →" for n in nodes] + [f"→ {n}" for n in nodes]
     idx_src = {n: i for i, n in enumerate(nodes)}
     idx_dst = {n: i + len(nodes) for i, n in enumerate(nodes)}
-    palette = [SERIES[i] for i in range(len(named))] + ["#4a4c53"]
+    palette = [SERIES[i] for i in range(len(named))] + [C["neutral"]]
     node_colors = palette + palette
     c1, c2 = st.columns([1.5, 1], gap="medium")
     with c1:
@@ -204,12 +199,12 @@ if len(tr):
                    color=SERIES[2])
         spacer(8)
         note(
-            f"V <b>{fmt_pct(same)}</b> případů zůstává majitel u téže značky vozu — "
-            "značka na přání je tedy i dobrým ukazatelem loajality ke značce automobilu."
+            f"V <b>{fmt_pct(same)}</b> případů zůstává majitel u stejné značky auta, "
+            "RZ na přání tak ukazuje i věrnost výrobci."
         )
     table_view(
         tr.rename(columns={"src": "Z vozidla", "dst": "Na vozidlo", "n": "Případů"}),
-        "Zobrazit všechny přechody v tabulce",
+        "Zobrazit všechny přechody",
     )
 else:
     st.info("Ve zvoleném výběru nejsou žádné opakovaně použité značky se známým vozidlem.")
@@ -244,46 +239,49 @@ if len(travellers):
             start = r["issued_at"] if pd.notna(r["issued_at"]) else r["reserved_at"]
             end = (r["terminated_at"] if pd.notna(r["terminated_at"])
                    else pd.Timestamp(e["reserved_at"].max()))
-            brand = r["vehicle_brand"] or "neuvedeno"
+            brand = r["vehicle_brand"] if pd.notna(r["vehicle_brand"]) and r["vehicle_brand"] else "neuvedeno"
+            model = r["vehicle_model"] if pd.notna(r["vehicle_model"]) else ""
+            office = r["registry_name"] if pd.notna(r["registry_name"]) else ""
             label = f"{i + 1}. {str(brand).title()}"
+            # Na datové ose je délka pruhu v milisekundách, ne ve dnech.
             fig.add_trace(go.Bar(
-                y=[label], x=[(end - start).days], base=[start], orientation="h",
+                y=[label], x=[(end - start).total_seconds() * 1000], base=[start], orientation="h",
                 marker=dict(color=SERIES[i % len(SERIES)], cornerradius=4,
                             line=dict(color=C["surface"], width=1)),
                 hovertemplate=(f"<b>{str(brand).title()}</b> "
-                               f"{str(r['vehicle_model'] or '')}<br>"
-                               f"{start:%-d. %-m. %Y} – "
+                               f"{model}<br>"
+                               f"{start:%-d. %-m. %Y} až "
                                f"{'dosud' if pd.isna(r['terminated_at']) else f'{end:%-d. %-m. %Y}'}"
-                               f"<br>{r['registry_name'] or ''}<extra></extra>"),
+                               f"<br>{office}<extra></extra>"),
                 showlegend=False,
             ))
         fig.update_layout(
-            title=f"Historie značky {pick}", height=max(220, 42 * len(hist) + 90),
-            bargap=0.35, xaxis=dict(type="date", showgrid=True),
+            title=f"Historie značky {pick}", height=max(220, min(26 * len(hist) + 90, 640)),
+            bargap=0.3, xaxis=dict(type="date", showgrid=True),
             yaxis=dict(showgrid=False, autorange="reversed"),
             margin=dict(l=8, r=8, t=56, b=8),
         )
         show(fig)
         st.caption(
-            "Každý pruh je jedna epizoda — od vydání značky na vozidlo po její ukončení. "
-            "Poslední pruh bez data ukončení znamená, že značka na voze jezdí dodnes."
+            "Každý pruh je jedna epizoda od vydání po ukončení. "
+            "Pruh bez konce znamená, že značka jezdí dodnes."
         )
 
 # =============================================================================
 # 06 Depozit
 # =============================================================================
-section("Pauza mezi vozy", "jak dlouho značka nejezdí, než ji majitel přendá na další auto")
+section("Pauza mezi vozy", "jak dlouho značka čeká na další auto")
 
 gap = e["gap_days_clean"]
 c1, c2 = st.columns([1.3, 1], gap="medium")
 with c1:
-    show(ch.histogram(gap.where(gap <= 365), title="Pauza mezi vozidly (0–365 dní)",
+    show(ch.histogram(gap.where(gap <= 365), title="Pauza mezi vozidly (0-365 dní)",
                       nbins=60, color=SERIES[3], height=330,
                       x_title="dní mezi ukončením a dalším vydáním"))
 with c2:
     buckets = pd.cut(gap, bins=[-0.1, 0, 7, 30, 90, 365, 1825],
-                     labels=["týž den", "do týdne", "8–30 dní", "1–3 měsíce",
-                             "3–12 měsíců", "1–5 let"])
+                     labels=["týž den", "do týdne", "8-30 dní", "1-3 měsíce",
+                             "3-12 měsíců", "1-5 let"])
     bb = buckets.value_counts().reindex(buckets.cat.categories).reset_index()
     bb.columns = ["doba", "n"]
     show(ch.bar_h(bb, "doba", "n", title="Délka pauzy podle pásma",
@@ -291,13 +289,11 @@ with c2:
 
 same_day = float((gap == 0).mean()) if gap.notna().any() else float("nan")
 note(
-    f"Medián pauzy je <b>{fmt_num(gap.median(), 0)} dní</b> a "
-    f"{fmt_pct(same_day)} přesunů proběhne ještě týž den — značka se z prodávaného "
-    "auta přendá rovnou na nové. Delší pauzy odpovídají situacím, kdy majitel "
-    "auto prodal a nové si pořídil až po měsících.",
+    f"Týž den proběhne <b>{fmt_pct(same_day)}</b> přesunů: značka jde z prodávaného "
+    "auta rovnou na nové. Delší pauza znamená, že nový vůz přišel až po měsících.",
 )
 st.caption(
-    "Pauza se počítá jako rozdíl mezi ukončením značky na jednom voze a jejím vydáním "
-    "na dalším. Pole `datum_ulozeni_na_rm` k tomu použít nelze — funguje jako konec "
-    "platnosti záznamu, nikoli jako fyzický depozit (viz list Datový model a kvalita)."
+    "Pauza se počítá od ukončení na jednom voze po vydání na dalším. Pole "
+    "`datum_ulozeni_na_rm` značí konec platnosti záznamu, ne depozit "
+    "(viz Datový model a kvalita)."
 )

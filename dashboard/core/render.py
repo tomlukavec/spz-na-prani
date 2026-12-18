@@ -12,6 +12,6 @@ def show(fig: go.Figure, key: str | None = None) -> None:
 
 
 def table_view(df, label: str = "Zobrazit data v tabulce", **kwargs) -> None:
-    """Tabulková alternativa ke grafu — identita nikdy nestojí jen na barvě."""
+    """Tabulková alternativa ke grafu, identita nikdy nestojí jen na barvě."""
     with st.expander(label):
         st.dataframe(df, width="stretch", hide_index=True, **kwargs)

@@ -1,4 +1,4 @@
-"""List 8 — Průzkumník: filtrovatelný pohled na jednotlivé značky."""
+"""List 8: Průzkumník, filtrovatelný pohled na jednotlivé značky."""
 from __future__ import annotations
 
 import re
@@ -12,7 +12,7 @@ from core import semantics as sem
 from core.context import ctx, page_header
 from core.render import show
 from core.theme import SERIES
-from core.ui import fmt_int, fmt_num, fmt_pct, plate_gallery, section
+from core.ui import fmt_int, fmt_num, fmt_pct, kpi, plate_gallery, section
 
 ds, scope = ctx()
 g = scope.gold
@@ -20,9 +20,8 @@ g = scope.gold
 page_header(
     "Data · Řádková data",
     "Průzkumník",
-    "Řádková data za všemi grafy. Filtry z postranního panelu už jsou aplikované; "
-    "tady je můžete zpřesnit textovým hledáním, obdobím a vlastnostmi textu značky "
-    "a výsledek stáhnout jako CSV.",
+    "Řádková data za všemi grafy: zpřesněte výběr z postranního panelu a stáhněte "
+    "ho jako CSV.",
     scope,
 )
 
@@ -34,7 +33,8 @@ section("Zpřesnění výběru", "filtry platí navíc k postrannímu panelu")
 r1 = st.columns([1.4, 1, 1, 1], gap="medium")
 with r1[0]:
     query = st.text_input("Hledat v textu značky", value="", key="ex_q",
-                          placeholder="např. BOSS, 7777, PIVO — hledá i v dekódované podobě")
+                          placeholder="např. BOSS, 7777, PIVO",
+                          help="Hledá se v původním zápisu i v dekódované podobě.")
 with r1[1]:
     length = st.multiselect("Délka značky",
                             sorted(g["plate_len"].unique().tolist()),
@@ -112,26 +112,26 @@ d = d.sort_values(col, ascending=asc, na_position="last")
 # =============================================================================
 # Souhrn výběru
 # =============================================================================
-c = st.columns(6, gap="small")
+# Průměr prázdného výběru je NaN a fmt_pct z něj sám udělá zástupný znak.
 summary = [
-    ("Značek ve výběru", fmt_int(len(d)), f"{fmt_pct(len(d) / max(len(g), 1))} filtru z panelu"),
-    ("Aktivních", fmt_int(int(d["is_currently_active"].sum())),
-     fmt_pct(d["is_currently_active"].mean()) if len(d) else "–"),
-    ("Medián čekání", f"{fmt_num(d['wait_days_clean'].median(), 0)} dní", ""),
-    ("Různých úřadů", fmt_int(d["registry_name"].nunique()), ""),
-    ("Různých vozidel", fmt_int(d.loc[d['brand_clean'] != 'Neuvedeno', 'brand_clean'].nunique()),
-     "značek výrobců"),
-    ("Se slovníkovou shodou", fmt_pct(d["has_theme"].mean()) if len(d) else "–", ""),
+    dict(label="Značek ve výběru", value=fmt_int(len(d)),
+         note_text=f"{fmt_pct(len(d) / max(len(g), 1))} výběru z panelu"),
+    dict(label="Aktivních", value=fmt_int(int(d["is_currently_active"].sum())),
+         note_text=f"{fmt_pct(d['is_currently_active'].mean())} výběru"),
+    dict(label="Medián čekání", value=fmt_num(d["wait_days_clean"].median(), 0), unit="dní",
+         note_text="od rezervace k vydání"),
+    dict(label="Různých úřadů", value=fmt_int(d["registry_name"].nunique()),
+         note_text="registračních míst"),
+    dict(label="Výrobců vozidel",
+         value=fmt_int(d.loc[d['brand_clean'] != 'Neuvedeno', 'brand_clean'].nunique()),
+         note_text="různých značek aut"),
+    dict(label="Se slovníkovou shodou", value=fmt_pct(d["has_theme"].mean()),
+         note_text="obsahuje slovo ze slovníku"),
 ]
-for cc, (label, value, sub) in zip(c, summary):
-    with cc:
-        st.markdown(
-            f"<div class='card'><div style='font-size:0.68rem;text-transform:uppercase;"
-            f"letter-spacing:0.09em;color:#8b8a84;font-weight:600'>{label}</div>"
-            f"<div style='font-size:1.25rem;font-weight:650;color:#fff;margin-top:0.2rem'>"
-            f"{value}</div>"
-            f"<div style='font-size:0.72rem;color:#8b8a84'>{sub}</div></div>",
-            unsafe_allow_html=True)
+for row in (summary[:3], summary[3:]):
+    for cc, k in zip(st.columns(3, gap="small"), row):
+        with cc:
+            kpi(**k)
 
 if d.empty:
     st.warning("Zvolené kombinaci filtrů neodpovídá žádná značka. Zkuste některý filtr uvolnit.")
@@ -146,7 +146,7 @@ head = d.head(9)
 plate_gallery(
     head["plate_id"].tolist(),
     [f"{r.registry_name.title()} · {pd.Timestamp(r.reserved_at):%Y} · "
-     f"{r.brand_clean.title() if r.brand_clean != 'Neuvedeno' else '—'}"
+     f"{r.brand_clean.title() if r.brand_clean != 'Neuvedeno' else 'neuvedeno'}"
      for r in head.itertuples()],
     width=178,
 )
@@ -195,20 +195,19 @@ with c1:
     )
 with c2:
     st.caption(
-        "CSV je v kódování UTF-8 s BOM, takže se korektně otevře i v českém Excelu. "
-        "Stahuje se právě zobrazený výřez včetně limitu řádků."
+        "UTF-8 s BOM, otevře se i v českém Excelu. Stahuje se zobrazený výřez "
+        "včetně limitu řádků."
     )
 
 # =============================================================================
 # Profil výběru
 # =============================================================================
-section("Profil výběru", "jak se filtrovaná množina liší od celého registru")
+section("Profil výběru", "jak se výběr liší od celého registru")
 
 if len(d) == len(g):
     st.info(
-        "Zatím nejsou aplikované žádné filtry tohoto listu, takže se výběr rovná celému "
-        "výřezu z postranního panelu a odchylky jsou nulové. Zkuste zadat text značky, "
-        "vzor nebo zúžit období — porovnání se dopočítá."
+        "Filtry tohoto listu zatím nejsou použité, takže odchylky jsou nulové. "
+        "Zadejte text značky, vzor nebo období a porovnání se dopočítá."
     )
     st.stop()
 
@@ -227,7 +226,7 @@ for col, (dim, label, color) in zip((c1, c2, c3), DIMS):
         cmp = cmp.reindex(cmp["rozdíl"].abs().sort_values(ascending=False).index).head(8)
         cmp = cmp.sort_values("rozdíl")
         fig = ch.bar_h(cmp.reset_index().rename(columns={"index": dim}),
-                       dim, "rozdíl", title=f"{label} — odchylka od registru",
+                       dim, "rozdíl", title=f"{label}: odchylka od registru",
                        color=color, height=290, show_values=False)
         fig.update_xaxes(tickformat="+.0%", title="rozdíl v podílu")
         fig.update_traces(marker_color=[SERIES[2] if v >= 0 else SERIES[7]
@@ -236,6 +235,6 @@ for col, (dim, label, color) in zip((c1, c2, c3), DIMS):
         show(fig)
 
 st.caption(
-    "Kladná hodnota znamená, že je daná kategorie ve výběru zastoupena silněji než "
-    "v celém registru. Porovnává se vždy proti množině po filtrech z postranního panelu."
+    "Kladná hodnota znamená, že je kategorie ve výběru zastoupená silněji než "
+    "v registru po filtrech z panelu."
 )

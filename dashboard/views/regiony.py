@@ -1,4 +1,4 @@
-"""List 3 — Regiony a úřady: kde značky na přání vznikají."""
+"""List 3: Regiony a úřady. Kde značky na přání vznikají."""
 from __future__ import annotations
 
 import numpy as np
@@ -21,10 +21,8 @@ as_of = pd.Timestamp(ds.gold["reserved_at"].max()).tz_localize(None)
 page_header(
     "Detailní analýza · Geografie",
     "Regiony a úřady",
-    "Značku na přání vydává registr vozidel v obci s rozšířenou působností — a nemusí to být "
-    "obec bydliště. Data proto ukazují nejen kde lidé žijí, ale i které úřady si získaly "
-    "pověst rychlých. Oblast je odvozena z kódu registračního místa, který dodnes kopíruje "
-    "krajské uspořádání z let 1960–2000.",
+    "Značku vydá kterýkoli registr vozidel, nejen ten v místě bydliště, takže data "
+    "ukazují i úřady s pověstí rychlých.",
     scope,
 )
 
@@ -44,23 +42,22 @@ med_all = float(g["wait_days_clean"].median())
 # =============================================================================
 # KPI
 # =============================================================================
-cols = st.columns(6, gap="small")
+# Giniho koeficient a počet úřadů na polovinu značek ukazuje sekce o koncentraci níže.
+cols = st.columns(4, gap="small")
 kpis = [
     dict(label="Registračních míst", value=fmt_int(conc.get("n", 0)),
-         note_text="s alespoň jednou značkou ve výběru"),
+         note_text="s aspoň jednou značkou"),
     dict(label="Podíl 10 největších", value=fmt_pct(conc.get("top10", np.nan)),
          note_text="z celkového počtu značek", accent=SERIES[1]),
-    dict(label="Úřadů na polovinu registru", value=fmt_int(conc.get("n_for_half", 0)),
-         note_text=f"z {fmt_int(conc.get('n', 0))} úřadů celkem", accent=SERIES[1]),
-    dict(label="Giniho koeficient", value=fmt_num(conc.get("gini", np.nan), 2),
-         note_text="0 = rovnoměrně, 1 = vše u jednoho úřadu", accent=SERIES[3]),
-    dict(label="Nejrychlejší úřad (min. 200 zn.)",
+    dict(label="Nejrychlejší úřad",
          value=(reg[reg["n"] >= 200].nsmallest(1, "med_wait")["registry_name"].iat[0].title()
-                if (reg["n"] >= 200).any() else "–"),
+                if (reg["n"] >= 200).any() else "-"),
          note_text=(f"medián {fmt_num(reg[reg['n'] >= 200]['med_wait'].min(), 0)} dní"
-                    if (reg["n"] >= 200).any() else ""), accent=SERIES[2]),
+                    " · min. 200 značek"
+                    if (reg["n"] >= 200).any() else "žádný úřad nad 200 značek"),
+         accent=SERIES[2]),
     dict(label="Medián čekání v ČR", value=fmt_num(med_all, 0), unit="dní",
-         note_text="referenční hodnota pro srovnání úřadů", accent=SERIES[2]),
+         note_text="reference pro srovnání úřadů", accent=SERIES[2]),
 ]
 for col, k in zip(cols, kpis):
     with col:
@@ -97,14 +94,14 @@ with c2:
     show(fig)
 
 # Oblasti s hrstkou záznamů (Ministerstvo dopravy, neznámé RM) by ve stoprocentním
-# grafu působily jako plnohodnotné regiony — proto stejná hranice jako u mediánu.
+# grafu působily jako plnohodnotné regiony, proto stejná hranice jako u mediánu.
 big = set(ob.loc[ob["n"] >= 100, "oblast"])
 mix = pd.crosstab(g.loc[g["oblast"].isin(big), "oblast"], g["vehicle_type"])
 mix = mix.reindex([o for o in OBLAST_ORDER if o in mix.index]).dropna(how="all")
 mix_cols = [c for c in ["Osobní automobil", "Motocykl", "Nákladní / užitkové",
                         "Obytný vůz / karavan", "Neuvedeno"] if c in mix.columns]
 show(ch.stacked_bar(mix.reset_index(), "oblast", mix_cols, normalize=True, horizontal=True,
-                    title="Skladba typů vozidel podle oblasti (podíl v %)", height=340))
+                    title="Typy vozidel podle oblasti (%)", height=340))
 
 # =============================================================================
 # 02 Žebříček úřadů
@@ -121,33 +118,35 @@ with c1:
     rank_table(top, "registry_name", "n", ("Registrační místo", "Značek"),
                extra={"_wait": "Medián dní", "_akt": "Aktivních"}, limit=20)
 with c2:
-    growth = (g.assign(era=np.where(g["res_year"] <= 2020, "2016–2020", "2021–2026"))
+    growth = (g.assign(era=np.where(g["res_year"] <= 2020, "2016-2020", "2021-2026"))
                 .pivot_table(index="registry_name", columns="era", values="plate_id",
                              aggfunc="size", fill_value=0))
-    growth = growth[(growth.sum(axis=1) >= 150) & (growth.get("2016–2020", 0) >= 30)]
-    growth["růst"] = growth["2021–2026"] / growth["2016–2020"].replace(0, np.nan) - 1
+    growth = growth[(growth.sum(axis=1) >= 150) & (growth.get("2016-2020", 0) >= 30)]
+    growth["růst"] = growth["2021-2026"] / growth["2016-2020"].replace(0, np.nan) - 1
     growth = growth.dropna(subset=["růst"]).sort_values("růst", ascending=False)
     gtop = growth.head(15).reset_index()
     gtop["registry_name"] = gtop["registry_name"].str.title()
     fig = ch.bar_h(gtop, "registry_name", "růst",
-                   title="Nejrychleji rostoucí úřady (2021–2026 vs. 2016–2020)",
+                   title="Nejrychleji rostoucí úřady",
                    color=SERIES[2], height=430, show_values=True,
                    value_fmt=".0%", x_title="změna počtu značek")
     fig.update_xaxes(tickformat=".0%")
     show(fig)
-    st.caption("Zahrnuty úřady s alespoň 150 značkami celkem a 30 v prvním období.")
+    st.caption("Roky 2021 až 2026 proti 2016 až 2020. Jen úřady se 150+ značkami, "
+               "z toho 30+ v prvním období.")
 
 # =============================================================================
 # 03 Objem vs. rychlost
 # =============================================================================
 section("Objem versus rychlost vyřízení",
-        "velikost bubliny = počet značek · barva = podíl aktivních")
+        "bublina = počet značek, barva = podíl aktivních")
 
 sc = reg[reg["n"] >= 100].copy()
 sc["registry_label"] = sc["registry_name"].str.title()
 sc["akt_share"] = sc["aktivni"] / sc["n"]
 fig = ch.scatter_quadrant(
     sc, x="n", y="med_wait", size="n", label="registry_label",
+    title="Úřady se 100+ značkami",
     x_title="počet značek", y_title="medián čekání (dní)",
     color_values=sc["akt_share"], colorbar_title="podíl aktivních",
     height=480, annotate_top=10, log_x=True,
@@ -155,9 +154,8 @@ fig = ch.scatter_quadrant(
 fig.update_xaxes(title="počet značek (logaritmická osa)")
 show(fig)
 note(
-    "Přerušované čáry označují medián obou os. Úřady vlevo dole vyřizují málo žádostí, "
-    "ale rychle; vpravo nahoře jsou velká, ale pomalejší pracoviště. "
-    f"Celorepublikový medián čekání je <b>{fmt_num(med_all, 0)} dní</b>."
+    "Přerušované čáry jsou mediány os. Vlevo dole malé a rychlé úřady, vpravo nahoře "
+    f"velké a pomalejší; celostátní medián čekání je <b>{fmt_num(med_all, 0)} dní</b>."
 )
 
 # =============================================================================
@@ -183,31 +181,26 @@ with c1:
         yaxis=dict(title="kumulovaný podíl značek", tickformat=".0%"))
     show(fig)
 with c2:
-    st.markdown("**Co čísla znamenají**")
-    for label, value, desc in [
-        ("Giniho koeficient", fmt_num(conc.get("gini", np.nan), 3),
-         "Míra nerovnoměrnosti. 0 = všechny úřady stejně, 1 = vše u jednoho."),
-        ("HHI", fmt_num(conc.get("hhi", np.nan) * 10000, 0),
-         "Herfindahlův index (0–10 000). Pod 1 500 se trh považuje za nekoncentrovaný."),
-        ("Podíl největšího úřadu", fmt_pct(conc.get("top1", np.nan)),
-         "Praha jako jediné registrační místo pro celé hlavní město."),
-        ("Úřadů na polovinu registru", fmt_int(conc.get("n_for_half", 0)),
-         f"Zbývajících {fmt_int(conc.get('n', 0) - conc.get('n_for_half', 0))} úřadů "
-         "si dělí druhou polovinu."),
-    ]:
-        st.markdown(
-            f"<div class='card' style='margin-bottom:0.5rem'>"
-            f"<div style='font-size:0.7rem;text-transform:uppercase;letter-spacing:0.09em;"
-            f"color:#8b8a84;font-weight:600'>{label}</div>"
-            f"<div style='font-size:1.25rem;font-weight:650;color:#fff'>{value}</div>"
-            f"<div style='font-size:0.76rem;color:#8b8a84;line-height:1.4'>{desc}</div></div>",
-            unsafe_allow_html=True)
+    conc_kpis = [
+        dict(label="Giniho koeficient", value=fmt_num(conc.get("gini", np.nan), 3),
+             note_text="0 = rovnoměrně, 1 = jeden úřad"),
+        dict(label="Herfindahlův index (HHI)", value=fmt_num(conc.get("hhi", np.nan) * 10000, 0),
+             note_text="pod 1 500 = nekoncentrovaný"),
+        dict(label="Podíl největšího úřadu", value=fmt_pct(conc.get("top1", np.nan)),
+             note_text="Praha: jeden úřad pro celé město"),
+        dict(label="Úřadů na polovinu značek", value=fmt_int(conc.get("n_for_half", 0)),
+             note_text=f"zbylých {fmt_int(conc.get('n', 0) - conc.get('n_for_half', 0))} "
+                       "drží druhou půlku"),
+    ]
+    for row in (conc_kpis[:2], conc_kpis[2:]):
+        for col, k in zip(st.columns(2, gap="small"), row):
+            with col:
+                kpi(**k)
 
 # =============================================================================
 # 05 Tematický profil regionů
 # =============================================================================
-section("Tematický profil oblastí",
-        "index nadreprezentace — hodnota 1,0 znamená celorepublikový průměr")
+section("Tematický profil oblastí", "index nadreprezentace, 1,0 = průměr ČR")
 
 themed = g[g["has_theme"]]
 if len(themed) > 200:
@@ -215,14 +208,13 @@ if len(themed) > 200:
     lift = lift.reindex([o for o in OBLAST_ORDER if o in lift.index]).dropna(how="all")
     order = themed["primary_theme"].value_counts().index.tolist()
     lift = lift[[c for c in order if c in lift.columns]]
-    show(ch.heatmap(lift, title="Které téma je v které oblasti nadprůměrné",
+    show(ch.heatmap(lift, title="Nadprůměrná témata podle oblasti",
                     colorscale=ch.scale_div(), zmid=1.0, height=380,
                     text_fmt="%{text:.1f}", hover_label="index",
                     colorbar_title="index"))
     st.caption(
-        "Index = pozorovaný podíl tématu v oblasti dělený jeho podílem v celé ČR. "
-        "Modrá znamená podprůměr, červená nadprůměr. Zahrnuty jen oblasti s alespoň "
-        "50 tematicky zařazenými značkami."
+        "Index = podíl tématu v oblasti dělený podílem v celé ČR. "
+        "Jen oblasti s aspoň 50 tematickými značkami."
     )
 else:
     st.info("Pro zvolený výběr není dost tematicky zařazených značek.")

@@ -1,4 +1,4 @@
-"""SPZ na přání — analytický dashboard nad třívrstvým datovým modelem.
+"""SPZ na přání: analytický dashboard nad třívrstvým datovým modelem.
 
 Spuštění:  streamlit run dashboard/app.py
 """
@@ -17,7 +17,7 @@ st.set_page_config(
     page_title="SPZ na přání · analytický dashboard",
     page_icon=str(ASSETS / "icon.svg"),
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",            # na mobilu sbalený, na počítači otevřený
     menu_items={"about": "Analytika registračních značek na přání z otevřených dat "
                          "Ministerstva dopravy ČR."},
 )
