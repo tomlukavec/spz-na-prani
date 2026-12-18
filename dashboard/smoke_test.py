@@ -22,8 +22,6 @@ APP = Path(__file__).resolve().parent / "app.py"
 
 PAGES = [
     ("views/prehled.py", "Co si Češi píšou na auta"),
-    ("views/kdo_a_kde.py", "Kdo si značku pořizuje"),
-    ("views/co_na_nich.py", "Co na nich stojí"),
     ("views/vyvoj.py", "Vývoj v čase"),
     ("views/regiony.py", "Regiony a úřady"),
     ("views/vozidla.py", "Vozidla"),
@@ -69,6 +67,29 @@ def test_new_filters_exist() -> None:
     assert not at.exception, [e.value for e in at.exception]
     models = at.multiselect(key="f_model")
     assert len(models.options) > 0, "po výběru značky se nenabídly žádné modely"
+
+
+def test_date_filter() -> None:
+    """Období od/do: výchozí je celé, zúžení se projeví, reset ho vrátí."""
+    import datetime as dt
+
+    at = AppTest.from_file(str(APP), default_timeout=180)
+    at.run()
+    full = _body(at)
+    d_from, d_to = at.date_input(key="f_from_reserved_at"), at.date_input(key="f_to_reserved_at")
+    lo, hi = d_from.value, d_to.value
+    assert lo < hi, "výchozí období má být celé"
+    d_from.set_value(dt.date(2020, 1, 1)).run()
+    at.date_input(key="f_to_reserved_at").set_value(dt.date(2021, 12, 31)).run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Období" in _body(at) and _body(at) != full
+    at.button_group(key="f_basis").set_value("Vydání").run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert "Vydáno" in _body(at)
+    at.button(key="f_reset").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.date_input(key="f_from_reserved_at").value == lo
+    assert at.date_input(key="f_to_reserved_at").value == hi
 
 
 def test_theme_follows_browser() -> None:

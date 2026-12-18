@@ -125,40 +125,7 @@ else:
     st.info("Pro zvolený výběr není dost osmiznakových značek.")
 
 # =============================================================================
-# 03 Skladba
-# =============================================================================
-section("Kolik číslic a kolik písmen", "morfologie textu značky")
-
-c1, c2, c3 = st.columns(3, gap="medium")
-with c1:
-    dd = p8.str.count(r"\d").value_counts().sort_index().reset_index()
-    dd.columns = ["cislic", "n"]
-    dd["cislic"] = dd["cislic"].astype(str)
-    show(ch.bar_v(dd, "cislic", "n", title="Počet číslic v osmiznakové značce",
-                  y_title="značek", height=300, color=SERIES[0], show_values=False))
-with c2:
-    uu = g["n_unique_chars"].value_counts().sort_index().reset_index()
-    uu.columns = ["unikatnich", "n"]
-    uu["unikatnich"] = uu["unikatnich"].astype(str)
-    show(ch.bar_v(uu, "unikatnich", "n", title="Počet různých znaků",
-                  y_title="značek", height=300, color=SERIES[0]))
-with c3:
-    rr = g["max_run"].clip(upper=8).value_counts().sort_index().reset_index()
-    rr.columns = ["run", "n"]
-    rr["run"] = rr["run"].astype(str)
-    show(ch.bar_v(rr, "run", "n", title="Nejdelší souvislé opakování znaku",
-                  y_title="značek", height=300, color=SERIES[0]))
-
-only_digits = int(g["is_all_digits"].sum())
-only_letters = int((g["n_digits"] == 0).sum())
-st.caption(
-    f"Čistě číselných značek je {fmt_int(only_digits)} "
-    f"({fmt_pct(only_digits / max(len(g), 1))}), čistě písmenných "
-    f"{fmt_int(only_letters)}."
-)
-
-# =============================================================================
-# 04 Slovník
+# 03 Slovník
 # =============================================================================
 section("Co se do osmi znaků vejde", "slova rozpoznaná po dekódování číslic")
 
@@ -198,7 +165,7 @@ else:
     st.info("Ve zvoleném výběru nebylo nalezeno žádné slovníkové slovo.")
 
 # =============================================================================
-# 05 Vzory
+# 04 Vzory
 # =============================================================================
 section("Sbírka vzorů", "strukturální kuriozity registru")
 
@@ -230,7 +197,7 @@ with c2:
         st.caption("Žádná značka tomuto vzoru ve výběru neodpovídá.")
 
 # =============================================================================
-# 06 Dekodér a vyhledávání
+# 05 Dekodér a vyhledávání
 # =============================================================================
 section("Dekodér a vyhledávání", "vyzkoušejte vlastní text a hledejte v registru")
 

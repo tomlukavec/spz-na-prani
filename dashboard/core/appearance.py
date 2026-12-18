@@ -73,8 +73,3 @@ DARK_DEFAULT_JS = """
 def ensure_dark_default() -> None:
     """Při první návštěvě přepne na tmavý režim; ruční volbu nikdy nepřepíše."""
     st.html(DARK_DEFAULT_JS, unsafe_allow_javascript=True)
-
-
-def render_hint(mode: str) -> None:
-    """Ukáže aktuální režim a navede na nativní přepínač."""
-    st.caption(f"Vzhled: **{LABELS.get(mode, mode)}** · přepnutí v nabídce **⋮** vpravo nahoře")

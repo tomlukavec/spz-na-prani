@@ -106,31 +106,24 @@ with c1:
     fig = ch.bar_h(steps, "vrstva", "n", title="Počet řádků po vrstvách",
                    color=SERIES[0], height=250)
     show(fig)
+with c2:
+    spacer(30)
     st.caption(
         f"RAW i Staging mají jeden řádek na epizodu. Gold přes `QUALIFY ROW_NUMBER()` "
         f"drží jen poslední stav značky a ubere {fmt_pct(dedup)} řádků."
     )
-with c2:
-    ep = ds.episodes.groupby("plate_id").size()
-    dist = ep.clip(upper=6).value_counts().sort_index().reset_index()
-    dist.columns = ["epizod", "n"]
-    dist["epizod"] = dist["epizod"].astype(int).astype(str).replace({"6": "6+"})
-    show(ch.bar_v(dist, "epizod", "n",
-                  title="Řádků Staging vrstvy na značku",
-                  y_title="značek", height=250, color=SERIES[6], show_values=True))
-
-note(
-    "Gold odpovídá na otázku <i>„kolik je značek“</i>, historii ale nevidí. "
-    "Doby držení a přesuny mezi vozy proto list Životní cyklus počítá ze Staging vrstvy."
-)
+    note(
+        "Gold odpovídá na otázku <i>„kolik je značek“</i>, historii ale nevidí. "
+        "Doby držení a přesuny mezi vozy proto list Životní cyklus počítá ze Staging vrstvy."
+    )
 
 # =============================================================================
 # 02 Úplnost
 # =============================================================================
 section("Úplnost sloupců", "podíl vyplněných hodnot ve vrstvách")
 
-t1, t2, t3 = st.tabs(["RAW", "Staging", "Gold"])
-for tab, layer, label in ((t1, raw, "RAW"), (t2, stg, "Staging"), (t3, gold, "Gold")):
+t1, t2, t3 = st.tabs(["Staging", "Gold", "RAW"])
+for tab, layer, label in ((t1, stg, "Staging"), (t2, gold, "Gold"), (t3, raw, "RAW")):
     with tab:
         comp = layer.completeness.sort_values("podíl")
         comp["_pct"] = comp["podíl"] * 100
@@ -350,16 +343,15 @@ with st.expander("Odvozené sloupce sémantické vrstvy dashboardu"):
 # =============================================================================
 section("Aktuálnost a zdroj", "kdy naposledy pipeline běžela")
 
+meta = ds.meta or {}
 c1, c2 = st.columns([1, 1.4], gap="medium")
 with c1:
-    meta = ds.meta or {}
-    # Vnořený kontejner drží bublinu v přirozené výšce, ať se neroztáhne podle grafu vedle.
-    with st.container():
-        kpi(label="Poslední záznam v datech", value=fmt_date(as_of),
-            note_text=f"před {fmt_int(freshness)} {plural(freshness, 'dnem', 'dny', 'dny')}")
+    kpi(label="Poslední záznam v datech", value=fmt_date(as_of),
+        note_text=f"před {fmt_int(freshness)} {plural(freshness, 'dnem', 'dny', 'dny')}")
+with c2:
     st.markdown(
-        f"<div style='font-size:0.8rem;color:var(--ink-2);line-height:1.6;"
-        f"margin-top:0.75rem'>"
+        f"<div style='font-size:0.85rem;color:var(--ink-2);line-height:1.8;"
+        f"padding-top:0.35rem'>"
         f"<b style='color:var(--ink)'>Projekt:</b> "
         f"{html.escape(BQ_PROJECT or 'neuveden (běží z lokální cache)')}<br>"
         f"<b style='color:var(--ink)'>"
@@ -368,14 +360,4 @@ with c1:
         f"<b style='color:var(--ink)'>Zdroj:</b> download.dataovozidlech.cz/seznamrzp"
         f"</div>",
         unsafe_allow_html=True,
-    )
-with c2:
-    monthly = (ds.gold.dropna(subset=["res_ym"]).groupby("res_ym").size()
-                 .reset_index(name="n").tail(24))
-    show(ch.bar_v(monthly.assign(m=monthly["res_ym"].dt.strftime("%m/%y")), "m", "n",
-                  title="Přírůstek záznamů za 24 měsíců",
-                  y_title="nových rezervací", height=280, color=SERIES[0]))
-    st.caption(
-        "Nižší poslední sloupec je běžný, měsíc ještě neskončil. "
-        "Propad dva měsíce po sobě by značil problém pipeline, ne poptávky."
     )

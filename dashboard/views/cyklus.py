@@ -115,12 +115,21 @@ with c1:
         "až několik let."
     )
 with c2:
-    by_year = e.dropna(subset=["res_year"]).copy()
-    by_year["w"] = by_year["wait_days"].where(by_year["wait_days"].between(0, 120))
-    by_year = by_year.dropna(subset=["w"])
-    by_year["rok"] = by_year["res_year"].astype(int).astype(str)
-    show(ch.box_by(by_year, "rok", "w", title="Čekání podle ročníku (0-120 dní)",
-                   height=340, color=SERIES[0], y_title="dní"))
+    wt = (g.dropna(subset=["wait_days_clean", "res_year"])
+            .groupby("res_year")["wait_days_clean"]
+            .agg(median="median", p90=lambda x: x.quantile(0.9), n="size")
+            .reset_index())
+    wt = wt[(wt["n"] >= 50) & (wt["res_year"] < ds.as_of.year)]   # bez neúplného roku
+    long = pd.concat([
+        wt[["res_year", "median"]].rename(columns={"median": "n"}).assign(typ="medián"),
+        wt[["res_year", "p90"]].rename(columns={"p90": "n"}).assign(typ="90. percentil"),
+    ])
+    show(ch.multi_line(long, "res_year", "n", "typ",
+                       title="Doba od rezervace k vydání podle ročníku",
+                       y_title="dní", height=340,
+                       color_map={"medián": SERIES[0], "90. percentil": SERIES[3]}))
+    st.caption("Podle roku rezervace, jen uzavřené ročníky s 50+ značkami. Čekání nad "
+               "dva roky je vyřazené jako chyba zdroje.")
 
 q = w.quantile([0.25, 0.5, 0.75, 0.9, 0.99]).round(0)
 st.caption(
@@ -275,10 +284,6 @@ section("Pauza mezi vozy", "jak dlouho značka čeká na další auto")
 gap = e["gap_days_clean"]
 c1, c2 = st.columns([1.3, 1], gap="medium")
 with c1:
-    show(ch.histogram(gap.where(gap <= 365), title="Pauza mezi vozidly (0-365 dní)",
-                      nbins=60, color=SERIES[3], height=330,
-                      x_title="dní mezi ukončením a dalším vydáním"))
-with c2:
     buckets = pd.cut(gap, bins=[-0.1, 0, 7, 30, 90, 365, 1825],
                      labels=["týž den", "do týdne", "8-30 dní", "1-3 měsíce",
                              "3-12 měsíců", "1-5 let"])
@@ -286,14 +291,15 @@ with c2:
     bb.columns = ["doba", "n"]
     show(ch.bar_h(bb, "doba", "n", title="Délka pauzy podle pásma",
                   color=SERIES[3], height=330))
-
-same_day = float((gap == 0).mean()) if gap.notna().any() else float("nan")
-note(
-    f"Týž den proběhne <b>{fmt_pct(same_day)}</b> přesunů: značka jde z prodávaného "
-    "auta rovnou na nové. Delší pauza znamená, že nový vůz přišel až po měsících.",
-)
-st.caption(
-    "Pauza se počítá od ukončení na jednom voze po vydání na dalším. Pole "
-    "`datum_ulozeni_na_rm` značí konec platnosti záznamu, ne depozit "
-    "(viz Datový model a kvalita)."
-)
+with c2:
+    spacer(30)
+    same_day = float((gap == 0).mean()) if gap.notna().any() else float("nan")
+    note(
+        f"Týž den proběhne <b>{fmt_pct(same_day)}</b> přesunů: značka jde z prodávaného "
+        "auta rovnou na nové. Delší pauza znamená, že nový vůz přišel až po měsících.",
+    )
+    st.caption(
+        "Pauza se počítá od ukončení na jednom voze po vydání na dalším. Pole "
+        "`datum_ulozeni_na_rm` značí konec platnosti záznamu, ne depozit "
+        "(viz Datový model a kvalita)."
+    )

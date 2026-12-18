@@ -12,15 +12,17 @@ import streamlit as st
 
 from .config import OBLAST_ORDER
 from .data import Dataset
-from .ui import fmt_int
+from .ui import fmt_date, fmt_int, fmt_pct
 
 # Klíče všech filtrovacích widgetů: používá je tlačítko pro reset.
 KEYS_MULTI = ("f_oblast", "f_registry", "f_status", "f_vtype", "f_theme",
               "f_brand", "f_model", "f_format")
-YEAR_BASIS = {
-    "Rok rezervace": ("res_year", "rezervováno"),
-    "Rok vydání na vozidlo": ("iss_year", "vydáno na vůz"),
+DATE_KEYS = ("f_from_", "f_to_")
+BASIS = {
+    "Rezervace": ("reserved_at", "rezervováno"),
+    "Vydání": ("issued_at", "vydáno na vůz"),
 }
+BASIS_DEFAULT = "Rezervace"
 
 
 @dataclass
@@ -37,31 +39,62 @@ class Scope:
 
 
 def _multi(label: str, options: list[str], key: str, help_text: str = "") -> list[str]:
-    return st.multiselect(label, options, default=[], key=key, help=help_text or None,
+    return st.multiselect(label, options, key=key, help=help_text or None,
                           placeholder="vše")
+
+
+def _days(col: pd.Series) -> pd.Series:
+    """Časové razítko bez zóny a bez času, aby šlo porovnávat s datem z widgetu."""
+    t = pd.to_datetime(col)
+    if isinstance(t.dtype, pd.DatetimeTZDtype):
+        t = t.dt.tz_localize(None)
+    return t.dt.normalize()
+
+
+def _reset() -> None:
+    """Callback tlačítka: vrátí všechny filtry na výchozí stav před dalším během."""
+    for k in KEYS_MULTI:
+        st.session_state[k] = []
+    st.session_state["f_basis"] = BASIS_DEFAULT
+    for k in list(st.session_state):
+        if str(k).startswith(DATE_KEYS):
+            del st.session_state[k]
 
 
 def sidebar_filters(ds: Dataset) -> Scope:
     g = ds.gold
+    ss = st.session_state
+    ss.setdefault("f_basis", BASIS_DEFAULT)
 
     with st.sidebar:
-        st.markdown("#### Filtry")
+        box = st.container(key="sb_filters")
+    with box:
+        head = st.empty()
 
-        basis_label = st.radio(
-            "Rok se vztahuje k", list(YEAR_BASIS), key="f_basis", horizontal=True,
-            help="„Rok vydání“ pracuje jen se značkami, které už jsou přiřazené "
-                 "k vozidlu, tedy s aktuálně jezdícím parkem.",
-        )
-        basis_col, basis_word = YEAR_BASIS[basis_label]
+        basis_label = st.segmented_control(
+            "Datum", list(BASIS), key="f_basis", required=True, width="stretch",
+            label_visibility="collapsed",
+            help="Podle kterého data se filtruje. „Vydání“ bere jen značky, které už jsou na vozidle.",
+        ) or BASIS_DEFAULT
+        basis_col, basis_word = BASIS[basis_label]
 
-        years = sorted(int(y) for y in g[basis_col].dropna().unique())
-        if len(years) > 1:
-            yr = st.select_slider("Rok", options=years, value=(years[0], years[-1]),
-                                  key=f"f_years_{basis_col}")
-        else:
-            yr = (years[0], years[0]) if years else (0, 0)
+        days = _days(g[basis_col])
+        lo, hi = days.min(), days.max()
+        has_dates = pd.notna(lo) and pd.notna(hi)
+        if has_dates:
+            lo, hi = lo.date(), hi.date()
+            k_from, k_to = f"f_from_{basis_col}", f"f_to_{basis_col}"
+            ss.setdefault(k_from, lo)
+            ss.setdefault(k_to, hi)
+            d_from = st.date_input("Od", min_value=lo, max_value=hi, key=k_from,
+                                   format="DD.MM.YYYY")
+            d_to = st.date_input("Do", min_value=lo, max_value=hi, key=k_to,
+                                 format="DD.MM.YYYY")
+            d_from, d_to = d_from or lo, d_to or hi
+            if d_from > d_to:
+                d_from, d_to = d_to, d_from
 
-        with st.expander("Území", expanded=False):
+        with st.expander("Území", icon=":material/map:"):
             oblasti = [o for o in OBLAST_ORDER if o in set(g["oblast"])]
             f_oblast = _multi("Oblast", oblasti, "f_oblast",
                               "Odvozeno z kódu registračního místa.")
@@ -74,7 +107,7 @@ def sidebar_filters(ds: Dataset) -> Scope:
                                 "f_registry", "Obec s rozšířenou působností. "
                                               "Lze psát část názvu.")
 
-        with st.expander("Vozidlo", expanded=False):
+        with st.expander("Vozidlo", icon=":material/directions_car:"):
             brand_counts = g.loc[g["brand_clean"] != "Neuvedeno", "brand_clean"].value_counts()
             f_brand = _multi(f"Značka vozidla ({len(brand_counts)})",
                              brand_counts.index.tolist(), "f_brand",
@@ -87,7 +120,7 @@ def sidebar_filters(ds: Dataset) -> Scope:
             vtypes = sorted(g["vehicle_type"].dropna().unique())
             f_vtype = _multi("Typ vozidla", vtypes, "f_vtype")
 
-        with st.expander("Značka na přání", expanded=False):
+        with st.expander("Značka na přání", icon=":material/badge:"):
             statuses = [s for s in ["Aktivní na voze", "Pouze rezervovaná",
                                     "Zrušená / vrácená", "Neznámý stav"]
                         if s in set(g["status"])]
@@ -104,25 +137,17 @@ def sidebar_filters(ds: Dataset) -> Scope:
             f_format = _multi("Formát značky", list(fmt_opts), "f_format",
                               "Motocyklová tabulka má o znak méně než automobilová.")
 
-        if st.button("Zrušit všechny filtry", width="stretch"):
-            for k in KEYS_MULTI:
-                st.session_state[k] = []
-            for k in list(st.session_state):
-                if k.startswith("f_years_"):
-                    del st.session_state[k]
-            st.rerun()
-
     # --- Aplikace filtrů -----------------------------------------------------
     m = pd.Series(True, index=g.index)
     active: dict[str, str] = {}
 
-    y0, y1 = yr
-    if years:
-        m &= g[basis_col].between(y0, y1)
-        if basis_col != "res_year":
-            active["Rok"] = f"{y0}-{y1} ({basis_word})"
-        elif (y0, y1) != (years[0], years[-1]):
-            active["Rok"] = f"{y0}-{y1}"
+    if has_dates:
+        m &= days.between(pd.Timestamp(d_from), pd.Timestamp(d_to))
+        span = f"{fmt_date(d_from)} až {fmt_date(d_to)}"
+        if basis_col != "reserved_at":
+            active["Vydáno"] = span
+        elif (d_from, d_to) != (lo, hi):
+            active["Období"] = span
 
     for col, sel, name in (
         ("oblast", f_oblast, "Oblast"),
@@ -148,8 +173,22 @@ def sidebar_filters(ds: Dataset) -> Scope:
 
     label = f"{fmt_int(len(gf))} značek" + (" · filtrováno" if active else " · celý registr")
 
-    with st.sidebar:
-        share = len(gf) / max(len(g), 1)
-        st.caption(f"Výběr: **{fmt_int(len(gf))}** z {fmt_int(len(g))} značek ({share:.1%})")
+    # --- Hlavička karty, souhrn výběru a reset -------------------------------
+    n_active = len(active)
+    badge = (f'<span class="sb-badge">{n_active} aktivní</span>' if n_active
+             else '<span class="sb-badge sb-badge--off">vše</span>')
+    head.markdown(f'<div class="sb-head"><span class="sb-title">Filtry</span>{badge}</div>',
+                  unsafe_allow_html=True)
+    share = len(gf) / max(len(g), 1)
+    with box:
+        st.markdown(
+            '<div class="sb-scope">'
+            f'<div class="sb-scope-top"><span><b>{fmt_int(len(gf))}</b> z {fmt_int(len(g))} značek</span>'
+            f'<span class="sb-scope-pct">{fmt_pct(share, 0 if share in (0, 1) else 1)}</span></div>'
+            f'<div class="sb-bar"><i style="width:{share * 100:.2f}%"></i></div></div>',
+            unsafe_allow_html=True,
+        )
+        st.button("Zrušit filtry", on_click=_reset, disabled=not n_active,
+                  width="stretch", icon=":material/restart_alt:", key="f_reset")
 
     return Scope(gold=gf, episodes=ef, label=label, is_filtered=bool(active), active=active)

@@ -1,4 +1,4 @@
-"""List 2: Vývoj v čase. Trend, sezónnost, kohorty."""
+"""List 2: Vývoj v čase. Trend, tok proti stavu, sezónnost."""
 from __future__ import annotations
 
 import numpy as np
@@ -15,15 +15,14 @@ from core.ui import fmt_int, fmt_num, fmt_pct, kpi, note, section
 
 ds, scope = ctx()
 g = scope.gold
-e = scope.episodes
 as_of = pd.Timestamp(ds.gold["reserved_at"].max()).tz_localize(None)
 cur_month = as_of.to_period("M").to_timestamp()
 
 page_header(
     "Detailní analýza · Časová řada",
     "Vývoj v čase",
-    "Poptávka po značkách na přání roste od roku 2016: trend, sezónnost, ročníky "
-    "a přírůstky proti aktivnímu parku.",
+    "Poptávka po značkách na přání roste od roku 2016: trend, sezónnost, meziroční "
+    "změny a přírůstky proti aktivnímu parku.",
     scope,
 )
 
@@ -150,74 +149,4 @@ with c2:
 table_view(
     hm.reset_index().rename(columns={"index": "rok"}),
     "Zobrazit tabulku rok × měsíc",
-)
-
-# =============================================================================
-# 05 Kohorty
-# =============================================================================
-section("Přežití ročníků vydání", "podíl značek stále na původním vozidle")
-
-co = mx.cohort_survival(g)
-if len(co):
-    piv = co.pivot(index="cohort", columns="year", values="rate")
-    piv.index = [str(int(i)) for i in piv.index]
-    piv.columns = [f"+{c} r." for c in piv.columns]
-    c1, c2 = st.columns([1.4, 1], gap="medium")
-    with c1:
-        show(ch.heatmap(piv * 100, title="Retenční matice kohort (%)", height=400,
-                        text_fmt="%{text:.0f}", hover_label="podíl aktivních (%)",
-                        colorbar_title="% aktivních"))
-    with c2:
-        sv = mx.survival_curve(e)
-        sv = sv[sv["days"] <= 3650]
-        med_idx = (sv["survival"] - 0.5).abs().idxmin()
-        med_days = int(sv.loc[med_idx, "days"])
-        show(ch.step_curve(sv, "days", "survival",
-                           title="Křivka přežití značky na jednom vozidle",
-                           x_title="dní od vydání", y_title="podíl stále aktivních",
-                           height=400, color=SERIES[2],
-                           reference={f"medián ≈ {med_days // 365} r. {med_days % 365} dní":
-                                      (med_days, 0.5)}))
-    note(
-        f"Polovina značek zůstane na jednom vozidle zhruba <b>{fmt_num(med_days / 365.25, 1)} roku</b>. "
-        "Po prodeji vozu ale značka obvykle přejde na další auto, viz list <i>Životní cyklus</i>."
-    )
-    table_view(
-        co.assign(rate=co["rate"].map(lambda v: fmt_pct(v)))
-          .rename(columns={"cohort": "ročník vydání", "year": "let od vydání",
-                           "alive": "stále aktivních", "base": "základna",
-                           "rate": "míra přežití"}),
-        "Zobrazit kohorty v tabulce",
-    )
-else:
-    st.info("Pro zvolený výběr není dost dat na kohortní analýzu.")
-
-# =============================================================================
-# 06 Rychlost vyřízení v čase
-# =============================================================================
-section("Zrychluje se vyřízení žádosti?", "medián a 90. percentil čekání na vydání")
-
-wt = (g.dropna(subset=["wait_days_clean", "res_year"])
-        .groupby("res_year")["wait_days_clean"]
-        .agg(median="median", p90=lambda x: x.quantile(0.9), n="size")
-        .reset_index())
-wt = wt[wt["n"] >= 50]
-c1, c2 = st.columns([1.3, 1], gap="medium")
-with c1:
-    long = pd.concat([
-        wt[["res_year", "median"]].rename(columns={"median": "n"}).assign(typ="medián"),
-        wt[["res_year", "p90"]].rename(columns={"p90": "n"}).assign(typ="90. percentil"),
-    ])
-    show(ch.multi_line(long, "res_year", "n", "typ",
-                       title="Doba od rezervace k vydání podle ročníku",
-                       y_title="dní", height=340,
-                       color_map={"medián": SERIES[0], "90. percentil": SERIES[3]}))
-with c2:
-    wb = g["wait_bucket"].value_counts().reindex(g["wait_bucket"].cat.categories).reset_index()
-    wb.columns = ["bucket", "n"]
-    show(ch.bar_h(wb.dropna(), "bucket", "n", title="Rozložení doby čekání",
-                  color=SERIES[0], height=340))
-st.caption(
-    "Čekání = kalendářní dny od rezervace do vydání. Záporné hodnoty a hodnoty nad "
-    "dva roky (pod 0,1 % záznamů) jsou vyřazené jako chyby zdroje."
 )

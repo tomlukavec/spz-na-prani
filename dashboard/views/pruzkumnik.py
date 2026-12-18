@@ -49,7 +49,7 @@ with r1[3]:
                             "Nejvíc rozpoznaných slov", "Abecedně"],
                            key="ex_sort")
 
-r2 = st.columns([1, 1, 1, 1], gap="medium")
+r2 = st.columns([1.4, 1, 2], gap="medium")
 with r2[0]:
     pat = st.multiselect(
         "Strukturální vzor",
@@ -60,11 +60,6 @@ with r2[0]:
 with r2[1]:
     digits = st.slider("Počet číslic", 0, 8, (0, 8), key="ex_digits")
 with r2[2]:
-    years = sorted(int(y) for y in g["res_year"].dropna().unique())
-    yr = st.select_slider("Rok rezervace", options=years,
-                          value=(years[0], years[-1]), key="ex_year") if len(years) > 1 \
-        else (years[0], years[0])
-with r2[3]:
     limit = st.select_slider("Maximum řádků v tabulce",
                              options=[100, 500, 1000, 5000, 20000], value=1000, key="ex_limit")
 
@@ -96,7 +91,6 @@ for p in pat:
     d = d[d[PAT_MAP[p]]]
 
 d = d[d["n_digits"].between(digits[0], digits[1])]
-d = d[d["res_year"].between(yr[0], yr[1])]
 
 SORTS = {
     "Nejnovější rezervace": ("reserved_at", False),
@@ -207,7 +201,7 @@ section("Profil výběru", "jak se výběr liší od celého registru")
 if len(d) == len(g):
     st.info(
         "Filtry tohoto listu zatím nejsou použité, takže odchylky jsou nulové. "
-        "Zadejte text značky, vzor nebo období a porovnání se dopočítá."
+        "Zadejte text značky, vzor nebo délku a porovnání se dopočítá."
     )
     st.stop()
 

@@ -225,7 +225,15 @@ def css() -> str:
     up_wash = "rgba(12,163,12,0.15)" if dark else "rgba(10,138,10,0.11)"
     down_wash = "rgba(208,59,59,0.16)" if dark else "rgba(198,47,47,0.10)"
     flat_wash = "rgba(255,255,255,0.07)" if dark else "rgba(11,11,11,0.06)"
-    sidebar_bg = "#0d0d0c" if dark else "#efefeb"
+    sidebar_bg = (
+        "radial-gradient(420px 260px at 0% 0%, rgba(57,135,229,0.13), transparent 70%),"
+        "radial-gradient(380px 300px at 100% 100%, rgba(213,81,129,0.07), transparent 70%), #0c0c0e"
+        if dark else
+        "radial-gradient(420px 260px at 0% 0%, rgba(42,120,214,0.08), transparent 70%),"
+        "radial-gradient(380px 300px at 100% 100%, rgba(194,65,122,0.05), transparent 70%), #f1f1ee"
+    )
+    sb_card = "rgba(255,255,255,0.03)" if dark else "rgba(255,255,255,0.75)"
+    sb_field = "rgba(255,255,255,0.04)" if dark else "#ffffff"
     card_bg = ("linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01))"
                if dark else "linear-gradient(180deg, #ffffff, #fbfbf9)")
     card_shadow = ("0 1px 0 rgba(255,255,255,0.04) inset, 0 10px 30px -18px rgba(0,0,0,0.9)"
@@ -277,23 +285,118 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 section[data-testid="stSidebar"] {{
   background: {sidebar_bg}; border-right: 1px solid var(--hairline);
 }}
-section[data-testid="stSidebar"] .block-container {{ padding-top: 0.9rem; }}
+section[data-testid="stSidebar"] .block-container {{ padding-top: 0.6rem; }}
 section[data-testid="stSidebar"] hr {{ margin: 0.8rem 0; }}
+[data-testid="stSidebarHeader"] {{ padding-bottom: 0.4rem; }}
 
-/* Navigace v postranním panelu: zaoblené položky, aktivní list jako pilulka */
+/* Navigace: sekce jako drobné nadpisy, položky jako pilulky s ikonou */
+[data-testid="stSidebarNavItems"] {{ padding-top: 0.2rem; }}
 [data-testid="stNavSectionHeader"] {{
-  font-size: 0.68rem !important; font-weight: 700 !important; letter-spacing: 0.14em;
+  font-size: 0.64rem !important; font-weight: 750 !important; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--ink-muted) !important;
+  margin-top: 0.7rem !important; padding-left: 0.75rem;
 }}
 a[data-testid="stSidebarNavLink"] {{
-  border-radius: 10px; padding-top: 0.3rem; padding-bottom: 0.3rem;
-  transition: background 0.15s ease;
+  position: relative; border-radius: 12px; margin: 1px 0;
+  padding-top: 0.36rem; padding-bottom: 0.36rem;
+  transition: background 0.15s ease, transform 0.15s ease;
 }}
+a[data-testid="stSidebarNavLink"]:hover {{ background: {flat_wash}; transform: translateX(2px); }}
+a[data-testid="stSidebarNavLink"] span[data-testid="stIconMaterial"] {{ color: var(--ink-muted); }}
 a[data-testid="stSidebarNavLink"][aria-current="page"] {{
-  background: {accent_wash}; box-shadow: inset 0 0 0 1px {accent_line};
+  background: linear-gradient(90deg, {accent_wash}, transparent 92%);
+  box-shadow: inset 0 0 0 1px {accent_line};
 }}
-a[data-testid="stSidebarNavLink"][aria-current="page"] span {{ font-weight: 650; }}
-section[data-testid="stSidebar"] div[data-testid="stExpander"] details {{ border-radius: var(--radius-sm); }}
+a[data-testid="stSidebarNavLink"][aria-current="page"]::before {{
+  content: ""; position: absolute; left: -2px; top: 22%; bottom: 22%; width: 3px;
+  border-radius: 3px; background: linear-gradient(180deg, var(--accent), var(--accent-2));
+}}
+a[data-testid="stSidebarNavLink"][aria-current="page"] span {{ font-weight: 650; color: var(--ink); }}
+a[data-testid="stSidebarNavLink"][aria-current="page"] span[data-testid="stIconMaterial"] {{ color: var(--accent); }}
+[data-testid="stSidebarNavSeparator"] {{ display: none; }}
+
+/* Karta filtrů */
+.st-key-sb_filters {{
+  margin-top: 0.9rem; padding: 0.85rem 0.85rem 0.75rem;
+  background: {sb_card}; border: 1px solid var(--hairline); border-radius: 18px;
+  box-shadow: var(--card-shadow); gap: 0.6rem;
+}}
+.st-key-sb_filters div[data-testid="stMarkdownContainer"] {{ margin-bottom: 0 !important; }}
+.sb-head {{ display: flex; align-items: center; justify-content: space-between; }}
+.sb-title {{
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-size: 0.68rem; font-weight: 750; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--ink);
+}}
+.sb-title::before {{
+  content: ""; width: 7px; height: 7px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 0 3px {accent_wash};
+}}
+.sb-badge {{
+  font-size: 0.7rem; font-weight: 650; padding: 0.12rem 0.55rem; border-radius: 999px;
+  color: var(--accent); background: {accent_wash}; box-shadow: inset 0 0 0 1px {accent_line};
+}}
+.sb-badge--off {{ color: var(--ink-muted); background: {flat_wash}; box-shadow: none; }}
+.st-key-sb_filters [data-testid="stButtonGroup"] button {{ border-radius: 10px; font-size: 0.82rem; }}
+.st-key-sb_filters [data-testid="stDateInput"] label p {{
+  font-size: 0.7rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-muted);
+}}
+.st-key-sb_filters [data-baseweb="select"] > div {{
+  border-radius: 10px; background: {sb_field};
+}}
+.st-key-sb_filters [data-testid="stDateInputField"] {{
+  border-radius: 10px; background: {sb_field}; font-variant-numeric: tabular-nums;
+}}
+.st-key-sb_filters [data-testid="stDateInputCalendarButton"] {{ color: var(--ink-muted); }}
+.st-key-sb_filters div[data-testid="stExpander"] details {{
+  border: none !important; border-top: 1px solid var(--hairline) !important;
+  border-radius: 0 !important; background: transparent;
+}}
+.st-key-sb_filters [data-testid="stExpanderDetails"] {{ border: none; padding-left: 0.1rem; padding-right: 0.1rem; }}
+.st-key-sb_filters div[data-testid="stExpander"] summary:hover p {{ color: var(--accent); }}
+.st-key-sb_filters div[data-testid="stExpander"] summary {{ padding-left: 0.1rem; padding-right: 0.1rem; }}
+.st-key-sb_filters div[data-testid="stExpander"] summary p {{ font-weight: 600; font-size: 0.88rem; }}
+.st-key-sb_filters div[data-testid="stExpander"] summary span[data-testid="stIconMaterial"] {{ color: var(--ink-muted); }}
+.sb-scope {{ border-top: 1px solid var(--hairline); padding-top: 0.7rem; }}
+.sb-scope-top {{
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 0.8rem; color: var(--ink-muted); margin-bottom: 0.4rem;
+}}
+.sb-scope-top b {{ color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }}
+.sb-scope-pct {{ font-weight: 650; color: var(--ink-2); font-variant-numeric: tabular-nums; }}
+.sb-bar {{ height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }}
+.sb-bar i {{
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}}
+.st-key-f_reset button {{
+  border-radius: 999px; min-height: 2.1rem; font-size: 0.82rem;
+  background: transparent; border: 1px solid var(--hairline);
+}}
+.st-key-f_reset button:not(:disabled):hover {{ border-color: var(--accent); color: var(--accent); }}
+
+/* Patička: odkud data jsou a jak čerstvá */
+.sb-meta {{
+  margin-top: 0.9rem; padding: 0.8rem 0.85rem; border-radius: 16px;
+  border: 1px dashed var(--hairline); font-size: 0.76rem; color: var(--ink-muted);
+  line-height: 1.5;
+}}
+.sb-meta-top {{ display: flex; align-items: center; gap: 0.45rem; color: var(--ink-2); font-size: 0.82rem; }}
+.sb-meta-top b {{ color: var(--ink); }}
+.sb-live {{
+  width: 7px; height: 7px; border-radius: 50%; background: var(--good);
+  box-shadow: 0 0 0 3px {up_wash};
+}}
+.sb-layers {{ display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.55rem 0 0.45rem; }}
+.sb-layers span {{
+  font-size: 0.68rem; padding: 0.1rem 0.45rem; border-radius: 6px;
+  background: {flat_wash}; font-variant-numeric: tabular-nums; color: var(--ink-2);
+}}
+.sb-layers b {{ font-weight: 700; color: var(--ink-muted); letter-spacing: 0.04em; margin-right: 0.15rem; }}
+.sb-meta-sub {{ margin-top: 0.15rem; }}
+.sb-meta a {{ color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; }}
 
 /* --- Typografie --------------------------------------------------------- */
 h1, h2, h3, h4 {{ color: var(--ink); letter-spacing: -0.025em; }}

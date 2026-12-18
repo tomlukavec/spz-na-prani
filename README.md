@@ -5,7 +5,7 @@ o **registračních značkách na přání**. Od ledna 2016 si řidič může ko
 text na značku, za deset let jich vzniklo přes 54 tisíc.
 
 Projekt má dvě části: **ETL** (Mage.ai + dbt + BigQuery, medailonová architektura)
-a **dashboard** (Streamlit, jedenáct listů).
+a **dashboard** (Streamlit, devět listů).
 
 ---
 

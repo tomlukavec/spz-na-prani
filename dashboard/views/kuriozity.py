@@ -19,7 +19,7 @@ ds, scope = ctx()
 g = scope.gold
 
 page_header(
-    "Příběh 04 · Kuriozity",
+    "Příběh 02 · Kuriozity",
     "Síň slávy",
     "Výběr toho nejlepšího z registru: vyznání lásky, reklama na vlastní firmu "
     "i vzkazy ostatním řidičům.",

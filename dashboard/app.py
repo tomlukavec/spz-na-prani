@@ -63,30 +63,36 @@ ds = get_dataset()
 scope = sidebar_filters(ds)
 
 with st.sidebar:
-    st.divider()
     meta = ds.meta or {}
-    st.caption(
-        f"**Data k** {fmt_date(ds.gold['reserved_at'].max())}  \n"
-        f"RAW {fmt_int(ds.layers['raw'].rows)} · "
-        f"STG {fmt_int(ds.layers['staging'].rows)} · "
-        f"GOLD {fmt_int(ds.layers['marts'].rows)} řádků"
-    )
+    fetched = ""
     if meta.get("fetched_at"):
-        label = "Načteno z BigQuery" if meta.get("source") == "bigquery" else "Snímek dat pořízen"
-        st.caption(f"{label}: {meta['fetched_at'].replace('T', ' ')}")
+        word = "Načteno z BigQuery" if meta.get("source") == "bigquery" else "Snímek pořízen"
+        fetched = f'<div class="sb-meta-sub">{word} {meta["fetched_at"][:16].replace("T", " ")}</div>'
+    layers = "".join(
+        f'<span><b>{name}</b> {fmt_int(ds.layers[key].rows)}</span>'
+        for name, key in (("RAW", "raw"), ("STG", "staging"), ("GOLD", "marts"))
+    )
+    st.markdown(
+        '<div class="sb-meta">'
+        f'<div class="sb-meta-top"><span class="sb-live"></span>Data k '
+        f'<b>{fmt_date(ds.gold["reserved_at"].max())}</b></div>'
+        f'<div class="sb-layers">{layers}</div>{fetched}'
+        '<div class="sb-meta-sub">Zdroj: <a href="https://www.dataovozidlech.cz" '
+        'target="_blank">Portál dopravy</a>, Ministerstvo dopravy ČR</div>'
+        f'<div class="sb-meta-sub">Vzhled: {appearance.LABELS.get(MODE, MODE)}, '
+        'přepnutí v nabídce ⋮ vpravo nahoře</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     # Ruční obnovení jen při lokálním vývoji se servisním klíčem. Na veřejném
     # nasazení se data obnovují sama (BigQuery s TTL), tlačítko by tam mohl
     # zmáčknout kdokoli.
     if credentials_path() is not None:
-        if st.button("Obnovit z BigQuery", width="stretch", type="secondary"):
+        if st.button("Obnovit z BigQuery", width="stretch", type="tertiary",
+                     icon=":material/refresh:"):
             st.cache_data.clear()
             D.load_raw_layers(force_refresh=True)
             st.rerun()
-    st.caption(
-        "Zdroj: [Portál dopravy](https://www.dataovozidlech.cz) · "
-        "Ministerstvo dopravy ČR"
-    )
-    appearance.render_hint(MODE)
 
 
 # =============================================================================
@@ -98,8 +104,6 @@ st.session_state["_mode"] = MODE
 
 pribeh = [
     st.Page("views/prehled.py", title="Přehled", icon=":material/home:", default=True),
-    st.Page("views/kdo_a_kde.py", title="Kdo a kde", icon=":material/pin_drop:"),
-    st.Page("views/co_na_nich.py", title="Co na nich stojí", icon=":material/text_fields:"),
     st.Page("views/kuriozity.py", title="Síň slávy", icon=":material/emoji_events:"),
 ]
 analyza = [

@@ -43,7 +43,7 @@ dashboard/
 │   ├── filters.py         globální filtry v postranním panelu
 │   ├── context.py         hlavička listu a přístup ke sdílenému datasetu
 │   └── render.py          obálka nad st.plotly_chart
-├── views/                 jedenáct listů
+├── views/                 devět listů
 ├── assets/                logo pro oba režimy a favicon
 ├── smoke_test.py          headless test všech listů
 └── .cache/                parquet snímek vrstev (negitovaný)
@@ -63,19 +63,17 @@ na čem to celé stojí.
 | List | Co odpovídá |
 |------|-------------|
 | Přehled | O čem report je, jak roste poptávka a tři věci, které z dat nejdou přehlédnout |
-| Kdo a kde | Odkud poptávka přichází, na čem značky jezdí a kde se vyřídí rychle |
-| Co na nich stojí | Zakázaná písmena, kolik značek vůbec něco říká, ukázky |
 | Síň slávy | Kuriozity: galerie podle témat, souboje slov, sbírky, rekordy |
 
 ### Detailní analýza
 
 | List | Vrstva | Co obsahuje |
 |------|--------|-------------|
-| Vývoj v čase | Gold + Staging | Trend, sezónnost, kohorty, tok vs. stav parku |
-| Regiony a úřady | Gold | Všech 207 úřadů, koncentrace, kvadrant objem × rychlost, profily regionů |
-| Vozidla | Gold | Výrobci, modely, typy, matice vůz × téma značky, rychlost podle značky |
-| Laboratoř značek | Gold | Poziční mapa znaků, morfologie, slovník, vzory, dekodér vlastního textu |
-| Životní cyklus | Staging | Trychtýř, křivka přežití, Sankey přechodů, pauza mezi vozy |
+| Vývoj v čase | Gold + Staging | Trend, tok vs. stav parku, sezónnost, rok × měsíc a meziroční změna |
+| Regiony a úřady | Gold | Oblasti, nejvytíženější a nejrychlejší úřady, profily regionů, všech 207 úřadů |
+| Vozidla | Gold | Výrobci, typy, matice vůz × téma značky, nejčastější modely |
+| Laboratoř značek | Gold | Zakázaná písmena, poziční mapa znaků, slovník, vzory, dekodér vlastního textu |
+| Životní cyklus | Staging | Trychtýř, čekání na vydání, křivka přežití, Sankey přechodů, pauza mezi vozy |
 
 ### Data
 
@@ -88,8 +86,9 @@ na čem to celé stojí.
 
 Postranní panel filtruje všechny listy najednou; volby přežijí přechod mezi listy.
 
-- **Rok** se dá vztáhnout buď k rezervaci, nebo k **vydání na vozidlo**,
-  druhá volba pracuje jen s aktuálně přiřazenými značkami.
+- **Období** se zadává jako konkrétní datum od a do, výchozí je celé období.
+  Datum se dá vztáhnout buď k rezervaci, nebo k **vydání na vozidlo**,
+  druhá volba pracuje jen se značkami, které už jsou na vozidle.
 - **Území**: oblast (8 historických krajů) a konkrétní registrační místo
   (všech 207, s vyhledáváním; nabídka se zúží podle vybrané oblasti).
 - **Vozidlo**: značka vozidla (všech 1 085), model (nabídka se zúží podle
@@ -99,7 +98,7 @@ Postranní panel filtruje všechny listy najednou; volby přežijí přechod mez
 ## Vzhled
 
 Aplikace má světlý i tmavý režim. Bez zásahu se řídí nastavením operačního
-systému; přepínač **Auto / Světlý / Tmavý** je nahoře v postranním panelu.
+systému; přepnout se dá v nabídce **⋮** vpravo nahoře.
 Volba se ukládá do URL a do `localStorage` prohlížeče, takže přežije i restart.
 
 Každý režim má vlastní, samostatně validovanou sadu odstínů, nejde
@@ -134,7 +133,7 @@ Nad Gold tabulkou (14 sloupců) dashboard dopočítává dalších ~60 atributů
 ## Test
 
 ```bash
-python dashboard/smoke_test.py     # projde všech jedenáct listů headless
+python dashboard/smoke_test.py     # projde všech devět listů headless
 pytest dashboard/smoke_test.py     # totéž jako pytest, včetně testů filtrů
 ```
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from core import charts as ch
@@ -12,7 +11,7 @@ from core.config import OBLAST_ORDER
 from core.context import ctx, page_header
 from core.render import show
 from core.theme import C, SERIES
-from core.ui import fmt_int, fmt_num, fmt_pct, kpi, note, rank_table, section
+from core.ui import fmt_int, fmt_num, fmt_pct, kpi, note, section
 
 ds, scope = ctx()
 g = scope.gold
@@ -42,13 +41,13 @@ med_all = float(g["wait_days_clean"].median())
 # =============================================================================
 # KPI
 # =============================================================================
-# Giniho koeficient a počet úřadů na polovinu značek ukazuje sekce o koncentraci níže.
 cols = st.columns(4, gap="small")
 kpis = [
     dict(label="Registračních míst", value=fmt_int(conc.get("n", 0)),
          note_text="s aspoň jednou značkou"),
     dict(label="Podíl 10 největších", value=fmt_pct(conc.get("top10", np.nan)),
-         note_text="z celkového počtu značek", accent=SERIES[1]),
+         note_text=f"polovinu značek vydá {fmt_int(conc.get('n_for_half', 0))} úřadů",
+         accent=SERIES[1]),
     dict(label="Nejrychlejší úřad",
          value=(reg[reg["n"] >= 200].nsmallest(1, "med_wait")["registry_name"].iat[0].title()
                 if (reg["n"] >= 200).any() else "-"),
@@ -93,30 +92,18 @@ with c2:
                   annotation_font=dict(color=C["ink_2"], size=11))
     show(fig)
 
-# Oblasti s hrstkou záznamů (Ministerstvo dopravy, neznámé RM) by ve stoprocentním
-# grafu působily jako plnohodnotné regiony, proto stejná hranice jako u mediánu.
-big = set(ob.loc[ob["n"] >= 100, "oblast"])
-mix = pd.crosstab(g.loc[g["oblast"].isin(big), "oblast"], g["vehicle_type"])
-mix = mix.reindex([o for o in OBLAST_ORDER if o in mix.index]).dropna(how="all")
-mix_cols = [c for c in ["Osobní automobil", "Motocykl", "Nákladní / užitkové",
-                        "Obytný vůz / karavan", "Neuvedeno"] if c in mix.columns]
-show(ch.stacked_bar(mix.reset_index(), "oblast", mix_cols, normalize=True, horizontal=True,
-                    title="Typy vozidel podle oblasti (%)", height=340))
-
 # =============================================================================
-# 02 Žebříček úřadů
+# 02 Nejvytíženější a nejrychleji rostoucí úřady
 # =============================================================================
-section("Žebříček registračních míst", f"{fmt_int(len(reg))} úřadů ve výběru")
+section("Nejvytíženější a nejrychleji rostoucí úřady",
+        "počet značek a změna proti letům 2016 až 2020")
 
 c1, c2 = st.columns([1, 1], gap="medium")
 with c1:
-    top = reg.head(20).copy()
+    top = reg.head(10).copy()
     top["registry_name"] = top["registry_name"].str.title()
-    top["_wait"] = top["med_wait"].map(lambda v: fmt_num(v, 0))
-    top["_akt"] = (top["aktivni"] / top["n"]).map(lambda v: fmt_pct(v, 0))
-    st.markdown("**Top 20 podle počtu značek**")
-    rank_table(top, "registry_name", "n", ("Registrační místo", "Značek"),
-               extra={"_wait": "Medián dní", "_akt": "Aktivních"}, limit=20)
+    show(ch.bar_h(top, "registry_name", "n", title="Deset nejvytíženějších úřadů",
+                  color=SERIES[0], height=430, x_title="značek"))
 with c2:
     growth = (g.assign(era=np.where(g["res_year"] <= 2020, "2016-2020", "2021-2026"))
                 .pivot_table(index="registry_name", columns="era", values="plate_id",
@@ -136,69 +123,33 @@ with c2:
                "z toho 30+ v prvním období.")
 
 # =============================================================================
-# 03 Objem vs. rychlost
+# 03 Rychlost vyřízení
 # =============================================================================
-section("Objem versus rychlost vyřízení",
-        "bublina = počet značek, barva = podíl aktivních")
+section("Kde se vyřídí rychle a kde ne",
+        "medián dní od rezervace po vydání, jen úřady s 200+ značkami")
 
-sc = reg[reg["n"] >= 100].copy()
-sc["registry_label"] = sc["registry_name"].str.title()
-sc["akt_share"] = sc["aktivni"] / sc["n"]
-fig = ch.scatter_quadrant(
-    sc, x="n", y="med_wait", size="n", label="registry_label",
-    title="Úřady se 100+ značkami",
-    x_title="počet značek", y_title="medián čekání (dní)",
-    color_values=sc["akt_share"], colorbar_title="podíl aktivních",
-    height=480, annotate_top=10, log_x=True,
-)
-fig.update_xaxes(title="počet značek (logaritmická osa)")
-show(fig)
-note(
-    "Přerušované čáry jsou mediány os. Vlevo dole malé a rychlé úřady, vpravo nahoře "
-    f"velké a pomalejší; celostátní medián čekání je <b>{fmt_num(med_all, 0)} dní</b>."
-)
+speed = reg[reg["n"] >= 200].dropna(subset=["med_wait"]).copy()
+speed["registry_name"] = speed["registry_name"].str.title()
 
-# =============================================================================
-# 04 Koncentrace
-# =============================================================================
-section("Jak nerovnoměrně jsou značky rozloženy", "Lorenzova křivka registračních míst")
-
-lz = mx.lorenz(reg.set_index("registry_name")["n"])
-c1, c2 = st.columns([1.2, 1], gap="medium")
+c1, c2 = st.columns(2, gap="medium")
 with c1:
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=lz["x"], y=lz["y"], mode="lines", name="skutečné rozdělení",
-        line=dict(color=SERIES[0], width=2), fill="tozeroy",
-        fillcolor="rgba(57,135,229,0.13)",
-        hovertemplate="%{x:.0%} úřadů drží %{y:.0%} značek<extra></extra>"))
-    fig.add_trace(go.Scatter(
-        x=[0, 1], y=[0, 1], mode="lines", name="rovnoměrné rozdělení",
-        line=dict(color=C["ink_2"], width=2, dash="dot"), hoverinfo="skip"))
-    fig.update_layout(
-        title="Lorenzova křivka koncentrace úřadů", height=380,
-        xaxis=dict(title="podíl úřadů (od největšího)", tickformat=".0%"),
-        yaxis=dict(title="kumulovaný podíl značek", tickformat=".0%"))
-    show(fig)
+    fast = speed.nsmallest(10, "med_wait")
+    show(ch.bar_h(fast, "registry_name", "med_wait", title="Nejrychlejší úřady",
+                  color=SERIES[2], height=300, x_title="dní"))
 with c2:
-    conc_kpis = [
-        dict(label="Giniho koeficient", value=fmt_num(conc.get("gini", np.nan), 3),
-             note_text="0 = rovnoměrně, 1 = jeden úřad"),
-        dict(label="Herfindahlův index (HHI)", value=fmt_num(conc.get("hhi", np.nan) * 10000, 0),
-             note_text="pod 1 500 = nekoncentrovaný"),
-        dict(label="Podíl největšího úřadu", value=fmt_pct(conc.get("top1", np.nan)),
-             note_text="Praha: jeden úřad pro celé město"),
-        dict(label="Úřadů na polovinu značek", value=fmt_int(conc.get("n_for_half", 0)),
-             note_text=f"zbylých {fmt_int(conc.get('n', 0) - conc.get('n_for_half', 0))} "
-                       "drží druhou půlku"),
-    ]
-    for row in (conc_kpis[:2], conc_kpis[2:]):
-        for col, k in zip(st.columns(2, gap="small"), row):
-            with col:
-                kpi(**k)
+    slow = speed.nlargest(10, "med_wait").sort_values("med_wait")
+    show(ch.bar_h(slow, "registry_name", "med_wait", title="Nejpomalejší úřady",
+                  color=SERIES[3], height=300, x_title="dní"))
+
+spread = speed["med_wait"].max() - speed["med_wait"].min()
+note(
+    f"Mezi nejrychlejším a nejpomalejším úřadem je rozdíl "
+    f"<b>{fmt_num(spread, 0)} dní</b> při celostátním mediánu {fmt_num(med_all, 0)} dní. "
+    "O rychlosti nerozhoduje velikost úřadu."
+)
 
 # =============================================================================
-# 05 Tematický profil regionů
+# 04 Tematický profil regionů
 # =============================================================================
 section("Tematický profil oblastí", "index nadreprezentace, 1,0 = průměr ČR")
 
@@ -220,7 +171,7 @@ else:
     st.info("Pro zvolený výběr není dost tematicky zařazených značek.")
 
 # =============================================================================
-# 06 Kompletní tabulka
+# 05 Kompletní tabulka
 # =============================================================================
 section("Kompletní přehled registračních míst", "řaditelné, s exportem")
 

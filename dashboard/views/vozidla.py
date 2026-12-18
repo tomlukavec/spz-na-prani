@@ -93,47 +93,7 @@ with c2:
                   color=SERIES[1], height=280))
 
 # =============================================================================
-# 02 Vývoj skladby
-# =============================================================================
-section("Jak se skladba vozového parku mění", "podíl kategorií podle roku rezervace")
-
-c1, c2 = st.columns([1.3, 1], gap="medium")
-with c1:
-    bc = (g.groupby(["res_year", "brand_category"]).size().reset_index(name="n"))
-    bc = bc[bc["res_year"] <= as_of.year]
-    order = ["Skoda", "Volkswagen", "BMW", "Mercedes-Benz", "Audi", "Porsche",
-             "Ostatni", "Nezadano"]
-    labels = {"Skoda": "Škoda", "Ostatni": "Ostatní", "Nezadano": "Nezadáno"}
-    bc["kategorie"] = bc["brand_category"].map(lambda v: labels.get(v, v))
-    order_lbl = [labels.get(o, o) for o in order if o in set(bc["brand_category"])]
-    cmap = dict(zip(order_lbl, SERIES[:6] + [SERIES[6], "#4a4c53"]))
-    show(ch.stacked_area(bc, "res_year", "n", "kategorie", normalize=True,
-                         title="Podíl kategorií značek v čase (%)",
-                         order=order_lbl, color_map=cmap, height=380))
-with c2:
-    prem = (known.groupby("res_year")
-                 .agg(prem=("is_premium", "mean"), n=("plate_id", "size")).reset_index())
-    prem = prem[prem["n"] >= 100]
-    fig = ch.line_ts(prem, "res_year", "prem", color=SERIES[1], fill=True,
-                     title="Podíl prémiových vozů v čase", y_title="podíl",
-                     height=380, hover_fmt="%{y:.1%}", end_label=False)
-    fig.update_yaxes(tickformat=".0%")
-    fig.update_xaxes(showspikes=False)
-    show(fig)
-
-prem_min, prem_max = prem["prem"].min(), prem["prem"].max()
-note(
-    "Prémiový segment je stabilní: za deset let se drží mezi "
-    f"<b>{fmt_pct(prem_min)} a {fmt_pct(prem_max)}</b>, i když objem rezervací "
-    "vzrostl víc než trojnásobně."
-)
-note(
-    "Kategorie <i>brand_category</i> pochází z Gold vrstvy (<code>spz_overview</code>), "
-    "která sjednocuje zápisy výrobce, např. „MB“ a „MERCEDES-BENZ“."
-)
-
-# =============================================================================
-# 03 Značka × téma
+# 02 Značka × téma
 # =============================================================================
 section("Které auto ke které značce", "index nadreprezentace, 1,0 = průměr ČR")
 
@@ -163,30 +123,7 @@ else:
     st.info("Pro zvolený výběr není dost tematicky zařazených značek.")
 
 # =============================================================================
-# 04 Rychlost podle značky
-# =============================================================================
-section("Kde se na značku čeká nejdéle", "medián čekání na vydání, ryska = medián ČR")
-
-speed = (known.groupby("brand_clean")
-              .agg(n=("plate_id", "size"), med=("wait_days_clean", "median"),
-                   akt=("is_currently_active", "mean"))
-              .reset_index())
-speed = speed[speed["n"] >= 150].dropna(subset=["med"])
-speed["brand_clean"] = speed["brand_clean"].str.title()
-speed["ref"] = float(g["wait_days_clean"].median())
-
-c1, c2 = st.columns(2, gap="medium")
-with c1:
-    slow = speed.nlargest(12, "med")
-    show(ch.bullet_row(slow, "brand_clean", "med", "ref",
-                       title="Nejdelší čekání (min. 150 vozů)", height=380, target_label="medián všech"))
-with c2:
-    fast = speed.nsmallest(12, "med").sort_values("med", ascending=False)
-    show(ch.bullet_row(fast, "brand_clean", "med", "ref",
-                       title="Nejkratší čekání (min. 150 vozů)", height=380, target_label="medián všech"))
-
-# =============================================================================
-# 05 Modely
+# 03 Modely
 # =============================================================================
 section("Nejčastější modely", "obchodní označení podle registru")
 
@@ -196,25 +133,16 @@ models = (g.dropna(subset=["vehicle_model"])
             .agg(n=("plate_id", "size"), akt=("is_currently_active", "mean"),
                  med=("wait_days_clean", "median"))
             .reset_index().sort_values("n", ascending=False))
-c1, c2 = st.columns([1, 1], gap="medium")
-with c1:
-    top_m = models.head(18).copy()
-    top_m["_akt"] = top_m["akt"].map(lambda v: fmt_pct(v, 0))
-    st.markdown("**Top 18 modelů**")
-    rank_table(top_m, "model", "n", ("Model", "Značek"),
-               extra={"_akt": "Aktivních"}, limit=18, color=SERIES[0])
-with c2:
-    st.markdown("**Značek na jeden model**")
-    dist = models["n"].value_counts().sort_index().reset_index()
-    dist.columns = ["pocet_znacek", "modelu"]
-    dist["pocet_znacek"] = dist["pocet_znacek"].astype(str)
-    show(ch.bar_v(dist.head(20), "pocet_znacek", "modelu",
-                  title="Kolik modelů má kolik značek",
-                  y_title="počet modelů", height=300, color=SERIES[6]))
-    st.caption(
-        f"{fmt_pct((models['n'] == 1).mean())} z {fmt_int(len(models))} modelů má jedinou "
-        "značku na přání, typicky jde o individuální poptávku."
-    )
+top_m = models.head(18).copy()
+top_m["_akt"] = top_m["akt"].map(lambda v: fmt_pct(v, 0))
+st.markdown("**Top 18 modelů**")
+rank_table(top_m, "model", "n", ("Model", "Značek"),
+           extra={"_akt": "Aktivních"}, limit=18, color=SERIES[0])
+spacer(8)
+note(
+    f"<b>{fmt_pct((models['n'] == 1).mean())}</b> z {fmt_int(len(models))} modelů má "
+    "jedinou značku na přání, typicky jde o individuální poptávku."
+)
 
 st.download_button(
     "Stáhnout přehled modelů (CSV)",
