@@ -273,14 +273,21 @@ def status_chip(text: str, kind: str = "good") -> str:
     )
 
 
-def freshness_badge(as_of, source: str, today=None) -> str:
-    """Štítek „Data aktualizována k …“ se semaforem podle stáří dat."""
+def freshness_badge(as_of, source: str, today=None, fetched_at: str | None = None) -> str:
+    """Štítek „Poslední záznam z …“ se semaforem podle stáří dat ze zdroje."""
     today = pd.Timestamp(today or pd.Timestamp.now()).normalize()
     age = (today - pd.Timestamp(as_of).normalize()).days
     kind = "good" if age <= 3 else "warning"
-    how = "obnovuje se každý den" if source == "bigquery" else "uložený snímek dat"
+    if source == "bigquery":
+        how = (
+            f"načteno z BigQuery {fmt_date(fetched_at[:10])}"
+            if fetched_at
+            else "obnovuje se každý den"
+        )
+    else:
+        how = "uložený snímek dat"
     return (
         f'<span class="h-badge"><span class="h-dot" style="background:{STATUS[kind]}"></span>'
-        f"Data aktualizována k <b>{fmt_date(as_of)}</b>"
+        f"Poslední záznam z <b>{fmt_date(as_of)}</b>"
         f'<span class="h-badge-how">{html.escape(how)}</span></span>'
     )

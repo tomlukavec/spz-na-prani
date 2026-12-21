@@ -34,7 +34,11 @@ hero(
         ("Období", f"1/2016 až {as_of:%-m}/{as_of.year}"),
         ("Registračních míst", fmt_int(ds.gold['registry_name'].nunique())),
     ],
-    badge=freshness_badge(as_of, (ds.meta or {}).get("source", "snapshot")),
+    badge=freshness_badge(
+        as_of,
+        (ds.meta or {}).get("source", "snapshot"),
+        fetched_at=(ds.meta or {}).get("fetched_at"),
+    ),
 )
 
 # =============================================================================
